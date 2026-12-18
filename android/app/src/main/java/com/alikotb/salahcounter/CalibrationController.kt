@@ -58,11 +58,12 @@ class CalibrationController(private val context: Context) {
         countdown {
             // Collect the result on the sensor thread so no queued sample is lost.
             val h = source?.handler
-            val collect = {
+            val collect = Runnable {
                 val r = s.result(); current = null
                 main.post { stepDone(step, r?.vector) }
             }
-            if (h != null) h.post(collect) else collect()
+            if (h != null) h.post(collect) else collect.run()
+            Unit
         }
     }
 
