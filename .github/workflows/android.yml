@@ -22,7 +22,7 @@ jobs:
           if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/salah.jks"; echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/salah.jks" >> "$GITHUB_ENV"; fi
       - name: Engine tests (golden fixtures)
         working-directory: android
-        run: gradle testDebugUnitTest --no-daemon
+        run: gradle testDebugUnitTest --no-daemon || (sleep 30 && gradle testDebugUnitTest --no-daemon)   # retry once on Maven Central 429
       - name: Build APK
         working-directory: android
         env: { ANDROID_KEYSTORE_PASSWORD: '${{ secrets.ANDROID_KEYSTORE_PASSWORD }}' }
