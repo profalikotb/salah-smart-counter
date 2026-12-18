@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths: ['android/**', 'shared/**', '.github/workflows/android.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 5'   # weekly rebuild keeps the signing-key cache alive
 permissions:
   contents: write
 jobs:
@@ -20,6 +22,11 @@ jobs:
         env: { KS: '${{ secrets.ANDROID_KEYSTORE_B64 }}' }
         run: |
           if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/salah.jks"; echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/salah.jks" >> "$GITHUB_ENV"; fi
+      - name: Stable signing key (cached, never published) so updates install over the old app
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: salah-debug-keystore-v1
       - name: Engine tests (golden fixtures)
         working-directory: android
         run: gradle testDebugUnitTest --no-daemon || (sleep 30 && gradle testDebugUnitTest --no-daemon)   # retry once on Maven Central 429
