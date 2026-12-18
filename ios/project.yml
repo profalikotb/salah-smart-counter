@@ -1,0 +1,59 @@
+# XcodeGen spec — generate the Xcode project with:  brew install xcodegen && cd ios && xcodegen
+name: SalahCounter
+options:
+  bundleIdPrefix: com.alikotb
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: ar
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""          # <- set your Apple Team ID (Xcode ▸ Signing & Capabilities)
+    CODE_SIGN_STYLE: Automatic
+targets:
+  SalahCounter:
+    type: application
+    platform: iOS
+    sources:
+      - path: SalahCounter
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.alikotb.salahcounter
+        TARGETED_DEVICE_FAMILY: "1"          # iPhone only (iPad has no proximity sensor)
+        INFOPLIST_FILE: SalahCounter/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: SalahCounter/Info.plist
+      properties:
+        CFBundleDisplayName: "عداد الصلاة"
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar, en]
+        NSMotionUsageDescription: "Motion sensors are used on-device only to count rak‘ahs and sujood. / تُستخدم حساسات الحركة على الجهاز فقط لعدّ الركعات والسجدات."
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiredDeviceCapabilities: [accelerometer, gyroscope]
+        ITSAppUsesNonExemptEncryption: false
+  SalahCounterTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SalahCounterTests
+      - path: ../shared/fixtures
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: SalahCounter
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  SalahCounter:
+    build:
+      targets:
+        SalahCounter: all
+        SalahCounterTests: [test]
+    test:
+      targets: [SalahCounterTests]

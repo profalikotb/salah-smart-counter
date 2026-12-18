@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B3D2E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<title>عداد الركعات والسجدات — Sensor Lab</title>
+<style>
+:root{--g:#0B3D2E;--g2:#145A41;--gold:#C9A227;--bg:#FAF7EF;--card:#fff;--ink:#10231B;--mut:#6B7A72;--bad:#C62828;--warn:#E08A00}
+@media (prefers-color-scheme:dark){:root{--bg:#0A1712;--card:#12241C;--ink:#EDEFEA;--mut:#9FB0A6}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:"Segoe UI","SF Arabic","Noto Naskh Arabic",Tahoma,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+header{background:var(--g);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;flex:1}header small{opacity:.7;font-size:11px;display:block}
+header button{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:4px 10px;font-size:12px}
+main{padding:14px;max-width:560px;margin:auto}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pr{border:1.5px solid transparent;background:var(--card);border-radius:14px;padding:10px 4px;text-align:center;cursor:pointer}
+.pr b{display:block;font-size:17px}.pr span{font-size:11px;color:var(--mut)}
+.pr.on{background:var(--g);color:#fff;border-color:var(--gold)}.pr.on span{color:#e9e2c8}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font-size:17px;font-weight:700;background:var(--g);color:#fff;cursor:pointer}
+.btn.gold{background:var(--gold);color:#000}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--mut)}
+.btn:disabled{opacity:.45}
+.row{display:flex;align-items:center;gap:10px}.row>*:first-child{flex:1}
+.mut{color:var(--mut);font-size:13px}.warn{color:var(--warn)}.bad{color:var(--bad)}
+select,input[type=number],textarea{font:inherit;padding:8px;border-radius:10px;border:1px solid #ccc;background:var(--card);color:var(--ink);width:100%}
+.step{display:flex;align-items:center;gap:8px}.step button{width:38px;height:38px;border-radius:50%;border:1px solid var(--mut);background:var(--card);color:var(--ink);font-size:20px}
+.step output{min-width:34px;text-align:center;font-weight:800;font-size:22px}
+nav{position:fixed;bottom:0;inset-inline:0;background:var(--card);display:flex;border-top:1px solid rgba(0,0,0,.08);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:12px 4px;font:inherit;font-size:13px;color:var(--mut)}nav button.on{color:var(--g2);font-weight:700}
+@media (prefers-color-scheme:dark){nav button.on{color:var(--gold)}}
+.hide{display:none!important}
+#live{position:fixed;inset:0;background:linear-gradient(#0B3D2E,#000);color:#fff;display:flex;flex-direction:column;align-items:center;padding:calc(20px + env(safe-area-inset-top)) 18px 24px;gap:14px;z-index:10}
+.ring{position:relative;width:230px;height:230px}.ring svg{transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.big{font-size:70px;font-weight:900;direction:ltr;line-height:1}
+.stats{display:flex;gap:10px;width:100%}.stat{flex:1;background:rgba(255,255,255,.07);border-radius:14px;padding:10px;text-align:center}
+.stat small{opacity:.6;font-size:12px;display:block}.stat b{font-size:24px}
+.bar{height:8px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden;width:100%}.bar i{display:block;height:100%;background:var(--gold);transition:width .3s}
+#lock{position:fixed;inset:0;background:#000;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding-bottom:60px;color:#333;font-size:13px;user-select:none;touch-action:none}
+#lock .hold{border:1px solid #222;border-radius:30px;padding:14px 22px}
+.tl{display:flex;height:28px;border-radius:8px;overflow:hidden;direction:ltr;margin:8px 0}.tl div{height:100%}
+.legend span{display:inline-block;margin-inline-end:10px;font-size:12px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:4px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid rgba(0,0,0,.07);text-align:start}
+</style>
+</head>
+<body>
+<header>
+  <h1><span data-t="title"></span><small data-t="subtitle"></small></h1>
+  <button id="langBtn">EN</button>
+</header>
+
+<main>
+  <!-- PRAY -->
+  <section id="tab-pray">
+    <div class="grid" id="prayers"></div>
+    <div class="card row" style="margin-top:12px"><span data-t="rakahs"></span>
+      <div class="step"><button id="rMinus">−</button><output id="rVal">2</output><button id="rPlus">+</button></div></div>
+    <div class="card"><div class="row"><span data-t="pocket"></span><select id="profile"></select></div>
+      <p class="mut" id="calState" style="margin-top:8px"></p></div>
+    <button class="btn" id="startBtn" data-t="start"></button>
+    <p class="mut" style="margin-top:10px;text-align:center" data-t="startHint"></p>
+    <div class="card" style="margin-top:12px"><p class="mut" data-t="webLimits"></p></div>
+  </section>
+
+  <!-- CALIBRATE -->
+  <section id="tab-cal" class="hide">
+    <div class="card"><p data-t="calIntro"></p></div>
+    <div class="card" style="text-align:center">
+      <p id="calStep" style="font-size:22px;font-weight:800"></p>
+      <p id="calMsg" class="mut"></p>
+      <p id="calCount" style="font-size:60px;font-weight:900"></p>
+      <button class="btn" id="calBtn" data-t="calStart"></button>
+    </div>
+  </section>
+
+  <!-- REPLAY -->
+  <section id="tab-replay" class="hide">
+    <div class="card"><p data-t="replayIntro"></p>
+      <div class="row" style="margin-top:10px"><span data-t="target"></span><input type="number" id="repTarget" value="4" min="1" max="12" style="width:80px"></div>
+      <input type="file" id="repFile" accept=".csv,text/csv" style="margin-top:10px">
+    </div>
+    <div class="card hide" id="repOut"></div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="tab-hist" class="hide">
+    <div class="card" id="histList"></div>
+  </section>
+</main>
+
+<nav>
+  <button class="on" data-tab="pray" data-t="tPray"></button>
+  <button data-tab="cal" data-t="tCal"></button>
+  <button data-tab="replay" data-t="tReplay"></button>
+  <button data-tab="hist" data-t="tHist"></button>
+</nav>
+
+<!-- LIVE -->
+<div id="live" class="hide">
+  <small style="opacity:.6" data-t="current"></small>
+  <h2 id="lvPrayer" style="font-size:22px"></h2>
+  <div class="ring">
+    <svg width="230" height="230"><circle cx="115" cy="115" r="100" stroke="rgba(255,255,255,.08)" stroke-width="14" fill="none"/>
+      <circle id="lvArc" cx="115" cy="115" r="100" stroke="#C9A227" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="628.3" stroke-dashoffset="628.3"/></svg>
+    <div class="c"><small style="opacity:.7" data-t="rakah"></small><div class="big" id="lvRakah">0 / 0</div></div>
+  </div>
+  <div class="stats"><div class="stat"><small data-t="sujood"></small><b id="lvSujood" dir="ltr">0 / 0</b></div>
+    <div class="stat"><small data-t="posture"></small><b id="lvPosture"></b></div></div>
+  <div style="width:100%"><div class="row" style="font-size:12px;opacity:.7"><span data-t="conf"></span><span id="lvConf">0%</span></div><div class="bar"><i id="lvBar" style="width:0"></i></div></div>
+  <p id="lvHint" style="opacity:.6;font-size:13px;text-align:center"></p>
+  <div style="flex:1"></div>
+  <button class="btn ghost" id="lockBtn" style="color:#fff;border-color:rgba(255,255,255,.4)" data-t="lockNow"></button>
+  <button class="btn gold" id="stopBtn" data-t="stop"></button>
+</div>
+<div id="lock" class="hide"><div class="hold" id="unlock" data-t="unlock"></div></div>
+
+<!-- RESULT -->
+<div id="result" class="hide" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:15;display:flex;align-items:flex-end">
+  <div class="card" style="width:100%;max-width:560px;margin:auto;border-radius:18px 18px 0 0;max-height:90vh;overflow:auto" id="resBody"></div>
+</div>
+
+<script src="engine.js"></script>
+<script>
+'use strict';
+const {SalahEngine, CalibrationStep, evaluateCalibration} = SalahEngineLib;
+const T = {
+ ar:{title:'عداد الركعات والسجدات الذكي',subtitle:'نموذج ويب — مختبر الحساسات',rakahs:'عدد الركعات',pocket:'موضع الهاتف',start:'بدء الصلاة',
+  startHint:'اضغط بدء، ضع الهاتف في الجيب، وقف ثابتًا ثانيتين قبل التكبير.',
+  webLimits:'نسخة الويب تعمل فقط والشاشة مضاءة والصفحة مفتوحة (قفل الشاشة يوقف الحساسات). استخدمها لتجربة الخوارزمية وتسجيل بيانات حقيقية من جيبك؛ التطبيقات الأصلية هي المنتج النهائي.',
+  calIntro:'ضع الهاتف في جيبك. اتبع الصفارات: لكل خطوة ثوانٍ للانتقال، ثم صفارة تعني اثبت ٤ ثوانٍ.',calStart:'بدء المعايرة',calPrep:'انتقل إلى الوضع…',calHold:'اثبت',
+  calDone:'تمت المعايرة',calFail:'حركة زائدة — أعد المحاولة',replayIntro:'شغّل ملف تسجيل CSV (من التطبيق أو من هنا) عبر الخوارزمية لقياس الدقة.',target:'الركعات المتوقعة',
+  tPray:'الصلاة',tCal:'معايرة',tReplay:'إعادة تشغيل',tHist:'السجل',current:'الصلاة الحالية',rakah:'الركعة',sujood:'السجدات',posture:'الوضع',conf:'ثقة الاكتشاف',
+  lockNow:'قفل الشاشة ضد اللمس',stop:'إنهاء الصلاة',unlock:'اضغط مطولًا ٢ ث لفتح القفل',anchor:'قف ثابتًا… جارٍ تسجيل وضع القيام',pocketHint:'أبقِ الصفحة مفتوحة. لا تقفل الهاتف.',
+  summary:'ملخص الصلاة',detR:'الركعات المكتشفة',detS:'السجدات المكتشفة',rel:'الموثوقية',sahw:'سجود السهو',til:'سجدة منفردة',save:'حفظ',discard:'تجاهل',trace:'تنزيل تسجيل الحساسات',
+  correct:'تصحيح العدد',notes:'ملاحظات',noHist:'لا توجد صلوات مسجلة.',validity:'أداة مساعدة للعد فقط، ولا تحكم بصحة الصلاة.',calibrated:'المعايرة الشخصية مفعّلة',notCal:'بدون معايرة — زوايا افتراضية',
+  noMotion:'الحساسات غير متاحة أو لم يُسمح بها في هذا المتصفح.',segs:'المقاطع',
+  steps:['القيام','الركوع','السجود','الجلوس'],
+  postures:{CALIBRATING:'قف ثابتًا…',TRANSITION:'انتقال',QIYAM:'القيام',RUKU:'الركوع',SUJOOD:'السجود',JALSAH:'الجلسة',TASHAHHUD:'التشهد'},
+  profiles:{rightThigh:'جيب البنطال الأيمن',leftThigh:'جيب البنطال الأيسر',shirt:'جيب القميص',loose:'ملابس واسعة'}},
+ en:{title:'Salah Smart Counter',subtitle:'Web prototype — Sensor Lab',rakahs:'Rak‘ahs',pocket:'Pocket',start:'Start Prayer',
+  startHint:'Tap Start, put the phone in your pocket, stand still 2 s before Takbir.',
+  webLimits:'The web version runs only while the screen is on and this page is open (locking stops the sensors). Use it to test the algorithm and record real in-pocket data; the native apps are the product.',
+  calIntro:'Put the phone in your pocket. Follow the beeps: a few seconds to move, then a beep means hold still for 4 s.',calStart:'Start calibration',calPrep:'Move into position…',calHold:'Hold still',
+  calDone:'Calibration saved',calFail:'Too much movement — retry',replayIntro:'Run a recorded CSV trace (from the apps or from here) through the engine to measure accuracy.',target:'Expected rak‘ahs',
+  tPray:'Pray',tCal:'Calibrate',tReplay:'Replay',tHist:'History',current:'Current prayer',rakah:'Rak‘ah',sujood:'Sujood',posture:'Posture',conf:'Detection confidence',
+  lockNow:'Lock screen against touches',stop:'Stop',unlock:'Long-press 2 s to unlock',anchor:'Stand still… capturing standing reference',pocketHint:'Keep this page open. Do not lock the phone.',
+  summary:'Prayer summary',detR:'Detected rak‘ahs',detS:'Detected sujood',rel:'Reliability',sahw:'Sujood as-sahw',til:'Single sujood',save:'Save',discard:'Discard',trace:'Download sensor trace',
+  correct:'Correct totals',notes:'Notes',noHist:'No prayers recorded.',validity:'Counting aid only; never judges prayer validity.',calibrated:'Personal calibration active',notCal:'Not calibrated — default angles',
+  noMotion:'Motion sensors unavailable or not permitted in this browser.',segs:'Segments',
+  steps:['Qiyam','Ruku‘','Sujood','Jalsah'],
+  postures:{CALIBRATING:'Stand still…',TRANSITION:'Moving',QIYAM:'Qiyam',RUKU:'Ruku‘',SUJOOD:'Sujood',JALSAH:'Jalsah',TASHAHHUD:'Tashahhud'},
+  profiles:{rightThigh:'Right trouser pocket',leftThigh:'Left trouser pocket',shirt:'Shirt pocket',loose:'Loose clothing'}}
+};
+const PRAYERS=[['fajr','الفجر','Fajr',2,1],['dhuhr','الظهر','Dhuhr',4,1],['asr','العصر','Asr',4,1],['maghrib','المغرب','Maghrib',3,1],['isha','العشاء','Isha',4,1],
+ ['sunnah','سنة','Sunnah',2,0],['witr','الوتر','Witr',3,0],['tahajjud','التهجد','Tahajjud',2,0],['custom','نافلة','Nafl',2,0]];
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let lang=store.get('lang','ar'), sel=PRAYERS[0], rakahs=2, profile=store.get('profile','rightThigh');
+const t=k=>T[lang][k];
+
+function applyLang(){
+  document.documentElement.lang=lang; document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+  $('langBtn').textContent=lang==='ar'?'EN':'ع';
+  $('profile').innerHTML=Object.keys(T.ar.profiles).map(k=>`<option value="${k}" ${k===profile?'selected':''}>${t('profiles')[k]}</option>`).join('');
+  renderPrayers(); renderCalState(); renderHist();
+}
+function renderPrayers(){
+  $('prayers').innerHTML=PRAYERS.map((p,i)=>`<div class="pr ${p===sel?'on':''}" data-i="${i}"><b>${p[1]}</b><span>${p[2]} · ${p[3]}</span></div>`).join('');
+  $('prayers').querySelectorAll('.pr').forEach(el=>el.onclick=()=>{sel=PRAYERS[+el.dataset.i]; rakahs=sel[3]; $('rVal').textContent=rakahs; renderPrayers();});
+}
+function renderCalState(){ $('calState').textContent = store.get('cal_'+profile,null)?t('calibrated'):t('notCal'); }
+$('langBtn').onclick=()=>{lang=lang==='ar'?'en':'ar'; store.set('lang',lang); applyLang();};
+$('profile').onchange=e=>{profile=e.target.value; store.set('profile',profile); renderCalState();};
+$('rMinus').onclick=()=>{if(!sel[4]&&rakahs>1){rakahs--;$('rVal').textContent=rakahs;}};
+$('rPlus').onclick=()=>{if(!sel[4]&&rakahs<12){rakahs++;$('rVal').textContent=rakahs;}};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  ['pray','cal','replay','hist'].forEach(k=>$('tab-'+k).classList.toggle('hide',k!==b.dataset.tab));
+});
+
+// ---------- motion ----------
+let motionCb=null, lp=null, lastTs=null;
+async function motionPermission(){
+  if(typeof DeviceMotionEvent==='undefined') return false;
+  if(typeof DeviceMotionEvent.requestPermission==='function'){ try{ return (await DeviceMotionEvent.requestPermission())==='granted'; }catch(e){ return false; } }
+  return true;
+}
+function onMotion(e){
+  const ig=e.accelerationIncludingGravity; if(!ig||ig.x==null) return;
+  const ts=performance.now()/1000;
+  const dt=lastTs?Math.min(0.2,Math.max(0.001,ts-lastTs)):0.02; lastTs=ts;
+  let gx,gy,gz,lin;
+  const a=e.acceleration;
+  if(a&&a.x!=null){ gx=ig.x-a.x; gy=ig.y-a.y; gz=ig.z-a.z; lin=Math.hypot(a.x,a.y,a.z)/9.80665; }
+  else { if(!lp) lp=[ig.x,ig.y,ig.z]; const k=1-Math.exp(-dt/0.3); lp=lp.map((v,i)=>v+([ig.x,ig.y,ig.z][i]-v)*k);
+    gx=lp[0];gy=lp[1];gz=lp[2]; lin=Math.hypot(ig.x-gx,ig.y-gy,ig.z-gz)/9.80665; }
+  motionCb&&motionCb(ts,gx,gy,gz,lin);
+}
+window.addEventListener('devicemotion',onMotion);
+let wakeLock=null;
+async function keepAwake(on){ try{ if(on&&'wakeLock' in navigator){ wakeLock=await navigator.wakeLock.request('screen'); } else if(!on&&wakeLock){ await wakeLock.release(); wakeLock=null; } }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&(engine||calRunning)) keepAwake(true); else if(engine) interrupted=true; });
+
+// ---------- prayer ----------
+let engine=null, trace=[], started=0, interrupted=false, uiTimer=null;
+$('startBtn').onclick=async()=>{
+  if(!(await motionPermission())){ alert(t('noMotion')); return; }
+  const cal=store.get('cal_'+profile,null);
+  engine=new SalahEngine({profile, targetRakahs:rakahs, calibration:cal});
+  trace=[]; started=Date.now(); interrupted=false;
+  motionCb=(ts,gx,gy,gz,lin)=>{ engine.push(ts,gx,gy,gz,lin); if(trace.length<400000) trace.push([ts,gx,gy,gz,lin]); };
+  $('lvPrayer').textContent=`${sel[1]} — ${sel[2]}`;
+  $('live').classList.remove('hide'); keepAwake(true);
+  uiTimer=setInterval(renderLive,200);
+  setTimeout(()=>{ if(engine) lockOn(); },1500);   // auto-lock against pocket touches
+};
+function renderLive(){
+  if(!engine) return; const s=engine.snapshot();
+  $('lvRakah').textContent=`${s.rakah} / ${s.target}`; $('lvSujood').textContent=`${s.sujood} / ${s.expectedSujood}`;
+  $('lvPosture').textContent=t('postures')[s.posture]||s.posture;
+  const c=s.anchored&&s.posture!=='TRANSITION'?s.confidence:0;
+  $('lvConf').textContent=Math.round(c*100)+'%'; $('lvBar').style.width=(c*100)+'%';
+  $('lvBar').style.background=c>=.75?'#C9A227':c>=.5?'#FFA000':'#E53935';
+  $('lvArc').setAttribute('stroke-dashoffset',628.3*(1-Math.min(1,s.target?s.rakah/s.target:0)));
+  $('lvHint').textContent=s.anchored?t('pocketHint'):t('anchor');
+}
+function lockOn(){ $('lock').classList.remove('hide'); }
+$('lockBtn').onclick=lockOn;
+(function(){ let timer=null; const u=$('unlock');
+  const down=e=>{e.preventDefault(); timer=setTimeout(()=>$('lock').classList.add('hide'),2000);};
+  const up=()=>{clearTimeout(timer);};
+  u.addEventListener('touchstart',down,{passive:false}); u.addEventListener('touchend',up); u.addEventListener('mousedown',down); u.addEventListener('mouseup',up);
+  $('lock').addEventListener('touchstart',e=>{ if(e.target!==u) e.preventDefault(); },{passive:false});
+})();
+$('stopBtn').onclick=()=>{
+  motionCb=null; clearInterval(uiTimer); keepAwake(false);
+  const r=engine.finish(); engine=null; $('live').classList.add('hide');
+  showResult(r);
+};
+const fmtDate=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,'0'),h=d.getHours();
+  return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()}  ${h%12||12}:${p(d.getMinutes())} ${lang==='ar'?(h<12?'ص':'م'):(h<12?'AM':'PM')}`;};
+function traceCsv(rows){ return 't,gx,gy,gz,lin\n'+rows.map(r=>r.map((v,i)=>i?v.toFixed(5):v.toFixed(3)).join(',')).join('\n')+'\n'; }
+function download(name,text){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); }
+function showResult(r){
+  const warns=[...new Set(r.warnings.map(w=>w.code).concat(interrupted?['interrupted']:[]))];
+  const rel=interrupted?r.reliability*0.5:r.reliability;
+  $('resBody').innerHTML=`<h3 style="margin-bottom:10px">${t('summary')} — ${sel[1]}</h3>
+   <table><tr><td>${t('detR')}</td><td><b>${r.rakah} / ${r.target}</b></td></tr><tr><td>${t('detS')}</td><td><b>${r.sujood} / ${r.target*2}</b></td></tr>
+   ${r.sahw?`<tr><td>${t('sahw')}</td><td>${r.sahw}</td></tr>`:''}${r.tilawah?`<tr><td>${t('til')}</td><td>${r.tilawah}</td></tr>`:''}
+   <tr><td>${t('rel')}</td><td>${Math.round(rel*100)}%</td></tr></table>
+   ${warns.length?`<p class="warn" style="margin:8px 0;font-size:13px">⚠ ${warns.join(' · ')}</p>`:''}
+   ${timeline(r.segments)}
+   <h4 style="margin:10px 0 6px">${t('correct')}</h4>
+   <div class="row"><span>${t('rakah')}</span><input type="number" id="cR" value="${r.rakah}" min="0" max="20" style="width:80px"></div>
+   <div class="row" style="margin-top:6px"><span>${t('sujood')}</span><input type="number" id="cS" value="${r.sujood}" min="0" max="40" style="width:80px"></div>
+   <textarea id="cN" rows="2" placeholder="${t('notes')}" style="margin-top:8px"></textarea>
+   <p class="mut" style="margin:6px 0">${t('validity')}</p>
+   <button class="btn ghost" id="dlTrace" style="margin-bottom:8px">${t('trace')}</button>
+   <div class="row"><button class="btn ghost" id="resDiscard">${t('discard')}</button><button class="btn" id="resSave">${t('save')}</button></div>`;
+  $('result').classList.remove('hide');
+  const tr=trace; trace=[];
+  $('dlTrace').onclick=()=>download(`trace_${sel[0]}_${Date.now()}.csv`,traceCsv(tr));
+  $('resDiscard').onclick=()=>$('result').classList.add('hide');
+  $('resSave').onclick=()=>{
+    const h=store.get('history',[]); const cR=+$('cR').value, cS=+$('cS').value;
+    h.unshift({prayer:sel[0],ar:sel[1],en:sel[2],date:started,target:r.target,rakah:r.rakah,sujood:r.sujood,cR:cR!==r.rakah?cR:null,cS:cS!==r.sujood?cS:null,rel,notes:$('cN').value,profile,warns});
+    store.set('history',h.slice(0,500)); $('result').classList.add('hide'); renderHist();
+  };
+}
+const COLORS={STAND:'#5B8C77',RUKU:'#8EC5A8',SUJOOD:'#C9A227',SIT:'#3E6FB0'};
+function timeline(segs){
+  if(!segs||!segs.length) return '';
+  const t0=segs[0].start, t1=segs[segs.length-1].end, span=Math.max(1,t1-t0); let html='<div class="tl">', last=t0;
+  for(const s of segs){ const gap=(s.start-last)/span*100; if(gap>0) html+=`<div style="width:${gap}%;background:#222"></div>`;
+    html+=`<div title="${s.label}${s.inferred?'*':''} ${s.start}-${s.end}s" style="width:${(s.end-s.start)/span*100}%;background:${COLORS[s.label]};${s.inferred?'opacity:.55':''}"></div>`; last=s.end; }
+  html+='</div><div class="legend">'+Object.entries(COLORS).map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join('')+'<span><i style="background:#222"></i>move</span></div>';
+  return html;
+}
+function renderHist(){
+  const h=store.get('history',[]);
+  $('histList').innerHTML=h.length?`<table><tr><th>${lang==='ar'?'الصلاة':'Prayer'}</th><th>${t('rakah')}</th><th>${t('sujood')}</th><th>%</th></tr>`+
+   h.map(r=>`<tr><td>${lang==='ar'?r.ar:r.en}<br><span class="mut" style="font-size:11px">${fmtDate(r.date)}</span></td><td class="${(r.cR??r.rakah)===r.target?'':'warn'}">${r.cR??r.rakah}/${r.target}${r.cR!=null?' ✎':''}</td><td>${r.cS??r.sujood}</td><td>${Math.round(r.rel*100)}</td></tr>`).join('')+'</table>'
+   :`<p class="mut">${t('noHist')}</p>`;
+}
+
+// ---------- calibration ----------
+let calRunning=false, actx=null;
+function beep(f=880,ms=160){ try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); const o=actx.createOscillator(),g=actx.createGain();
+  o.frequency.value=f; o.connect(g); g.connect(actx.destination); g.gain.value=.25; o.start(); o.stop(actx.currentTime+ms/1000);}catch(e){} navigator.vibrate&&navigator.vibrate(ms); }
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function countdown(n){ for(let i=n;i>0;i--){ $('calCount').textContent=i; await sleep(1000); if(!calRunning) throw 0; } }
+$('calBtn').onclick=async()=>{
+  if(calRunning){ calRunning=false; return; }
+  if(!(await motionPermission())){ alert(t('noMotion')); return; }
+  beep(440,60);  // unlock audio on iOS
+  calRunning=true; keepAwake(true); $('calBtn').textContent='✕';
+  const keys=['stand','ruku','sujood','sit'], res={};
+  try{
+    for(let i=0;i<4;i++){
+      $('calStep').textContent=`${i+1}/4 — ${t('steps')[i]}`; $('calMsg').textContent=t('calPrep'); await countdown(i?5:8);
+      const st=new CalibrationStep(); motionCb=(ts,gx,gy,gz,lin)=>st.push(ts,gx,gy,gz,lin);
+      beep(); $('calMsg').textContent=t('calHold'); await countdown(4); motionCb=null;
+      const r=st.result(); if(!r){ $('calMsg').textContent=t('calFail'); beep(220,400); throw 0; }
+      res[keys[i]]=r.vector; beep(1320,300);
+    }
+    const cal={profile,...res,createdAt:Date.now()}; const q=evaluateCalibration(cal);
+    store.set('cal_'+profile,cal); renderCalState();
+    $('calStep').textContent=t('calDone'); $('calCount').textContent='';
+    $('calMsg').textContent=`${q.rating.toUpperCase()} · stand↔sujood ${q.standSujood.toFixed(0)}° · sujood↔sit ${(q.sujoodSit||0).toFixed(0)}° · ruku ${q.rukuDetectable?'✓':'✗'}`;
+  }catch(e){ if($('calMsg').textContent!==t('calFail')) $('calMsg').textContent=''; $('calCount').textContent=''; }
+  motionCb=null; calRunning=false; keepAwake(false); $('calBtn').textContent=t('calStart');
+};
+
+// ---------- replay ----------
+$('repFile').onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const lines=(await f.text()).trim().split(/\r?\n/).slice(1);
+  const eng=new SalahEngine({profile, targetRakahs:+$('repTarget').value, calibration:store.get('cal_'+profile,null)});
+  let n=0; for(const l of lines){ const p=l.split(',').map(Number); if(p.length>=5&&p.every(x=>!isNaN(x))){ eng.push(p[0],p[1],p[2],p[3],p[4]); n++; } }
+  const r=eng.finish();
+  $('repOut').classList.remove('hide');
+  $('repOut').innerHTML=`<p class="mut">${f.name} · ${n} samples · ${(lines.length?(+lines[lines.length-1].split(',')[0]-+lines[0].split(',')[0]):0).toFixed(0)} s · ${t('profiles')[profile]}</p>
+   <table><tr><td>${t('detR')}</td><td><b>${r.rakah}</b></td></tr><tr><td>${t('detS')}</td><td><b>${r.sujood}</b></td></tr>
+   <tr><td>${t('sahw')}</td><td>${r.sahw}</td></tr><tr><td>${t('til')}</td><td>${r.tilawah}</td></tr><tr><td>${t('rel')}</td><td>${Math.round(r.reliability*100)}%</td></tr></table>
+   ${r.warnings.length?`<p class="warn" style="font-size:13px;margin-top:6px">⚠ ${[...new Set(r.warnings.map(w=>w.code))].join(' · ')}</p>`:''}
+   <h4 style="margin-top:10px">${t('segs')}</h4>${timeline(r.segments)}
+   <details><summary class="mut">JSON</summary><pre style="font-size:11px;white-space:pre-wrap;direction:ltr">${JSON.stringify(r.segments,null,1)}</pre></details>`;
+};
+
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+applyLang();
+</script>
+</body>
+</html>

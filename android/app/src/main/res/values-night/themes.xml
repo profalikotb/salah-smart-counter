@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SalahCounter" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#0A1712</item>
+        <item name="android:navigationBarColor">#0A1712</item>
+        <item name="android:windowBackground">@color/ivory</item>
+    </style>
+    <color name="ivory">#0A1712</color>
+</resources>

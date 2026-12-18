@@ -1,0 +1,9 @@
+.DS_Store
+*.keystore
+*.jks
+local.properties
+.gradle/
+build/
+android/app/build/
+ios/*.xcodeproj/
+ios/build/

@@ -1,0 +1,96 @@
+[
+  {
+    "file": "maghrib_thigh_bands.csv",
+    "profile": "rightThigh",
+    "targetRakahs": 3,
+    "calibration": null,
+    "expected": {
+      "rakah": 3,
+      "sujood": 6,
+      "sahw": 0,
+      "tilawah": 0
+    },
+    "groundTruth": {
+      "rakah": 3,
+      "sujood": 6,
+      "sahw": 0,
+      "tilawah": 0
+    }
+  },
+  {
+    "file": "dhuhr_thigh_sahw_calibrated.csv",
+    "profile": "rightThigh",
+    "targetRakahs": 4,
+    "calibration": {
+      "profile": "thigh",
+      "stand": [
+        -0.8644208769527489,
+        0.3909293493688215,
+        0.3161499506410065
+      ],
+      "ruku": [
+        -0.8643578579264353,
+        0.3933098583847937,
+        0.3133573818153298
+      ],
+      "sujood": [
+        -0.8129532698937557,
+        0.5798809941994788,
+        0.0533386682930401
+      ],
+      "sit": [
+        -0.10174170727380794,
+        0.6963514355643662,
+        -0.710452885973769
+      ]
+    },
+    "expected": {
+      "rakah": 4,
+      "sujood": 10,
+      "sahw": 1,
+      "tilawah": 0
+    },
+    "groundTruth": {
+      "rakah": 4,
+      "sujood": 10,
+      "sahw": 1,
+      "tilawah": 0
+    }
+  },
+  {
+    "file": "maghrib_thigh_weak_bands.csv",
+    "profile": "rightThigh",
+    "targetRakahs": 3,
+    "calibration": null,
+    "expected": {
+      "rakah": 3,
+      "sujood": 6,
+      "sahw": 0,
+      "tilawah": 0
+    },
+    "groundTruth": {
+      "rakah": 3,
+      "sujood": 6,
+      "sahw": 0,
+      "tilawah": 0
+    }
+  },
+  {
+    "file": "isha_shirt_bands.csv",
+    "profile": "shirt",
+    "targetRakahs": 4,
+    "calibration": null,
+    "expected": {
+      "rakah": 4,
+      "sujood": 8,
+      "sahw": 0,
+      "tilawah": 0
+    },
+    "groundTruth": {
+      "rakah": 4,
+      "sujood": 8,
+      "sahw": 0,
+      "tilawah": 0
+    }
+  }
+]
