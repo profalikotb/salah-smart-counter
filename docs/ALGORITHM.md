@@ -46,6 +46,7 @@ Core Motion / SensorManager (50 Hz)
 | **Floor-entry gate**: going from on-feet to a floor posture needs a movement peak above 0.18 g (kneeling) | Ruku‘ or sway read as Sujood. Kneeling is a big movement; Ruku‘ isn't |
 | Inference only for segments that start with a real movement (above 0.10 g) | Label flicker inside a long Tashahhud was taken as extra sujood |
 | Short "standing-like" segment between Sit and Sit is inferred as Sujood | First Sujood as-sahw in a pocket where sujood looks like standing |
+| **Early re-anchor**: before the first sujood, any still posture lasting ≥ 8 s becomes the new standing reference | Anchor captured while the phone was still in the hand (or it settled in the pocket): every Qiyam read as Sujood — real Isha 18/12/2026 gave 1 rak'ah, 25 sujood |
 
 ## 3. Counting state machine
 

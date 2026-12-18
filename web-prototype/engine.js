@@ -44,7 +44,9 @@
     maxSujoodSec: 90,
     maxCentroidDist: 30,     // deg; farther than this from every centroid => unknown
     minCentroidSep: 15,      // deg; postures closer than this to STAND become aliases of STAND
-    minRukuSep: 20
+    minRukuSep: 20,
+    reanchorSec: 8,          // s; before the first sujood, a still non-standing posture this long is really Qiyam
+    reanchorMaxSpread: 6     // deg
   };
 
   // Angle bands (deg from standing anchor) used when no personal calibration exists.
@@ -112,7 +114,7 @@
     this.rukuDetectable = this.profile.bands.some(function (b) { return b[0] === 'RUKU'; });
     this.cand = null; this.candSince = 0; this.candConfSum = 0; this.candN = 0;
     this.cur = null; this.moveSince = null; this.segs = []; this.prevEff = null; this.gapPeak = 0;
-    this.liveAngle = 0;
+    this.liveAngle = 0; this.reBuf = null; this.reSince = 0; this.reanchors = 0;
     this.st = { rakah: 0, sujood: 0, pair: 0, jalsahSeen: false, standSeen: true, rukuSeen: true,
       sahw: 0, tilawah: 0, inferred: 0, confSum: 0, confN: 0, warnings: [] };
   };
@@ -134,7 +136,35 @@
     if (!this.anchor) { this._anchorStep(t); return; }
     var r = this._classify(this.g);
     this.liveAngle = r.angle;
+    // Early re-anchor: if the anchor was captured in the hand, or the phone settled in the pocket afterwards,
+    // the long first Qiyam reads as another posture. Nothing before the first sujood lasts 8 s except Qiyam.
+    if (this.st.sujood === 0 && !this.moving && r.label !== 'STAND') {
+      if (this.reBuf === null) { this.reBuf = []; this.reSince = t; }
+      this.reBuf.push(this.g.slice());
+      if (t - this.reSince >= c.reanchorSec && this._reanchor(t)) return;
+    } else this.reBuf = null;
     this._segmentStep(t, this.moving ? null : r.label, r.conf);
+  };
+
+  SalahEngine.prototype._reanchor = function (t) {
+    // Use the most recent 60 % only: the start of the window still carries the settling gravity filter.
+    var tail = this.reBuf.slice(Math.floor(this.reBuf.length * 0.4));
+    var m = meanDir(tail), spread = 0;
+    for (var i = 0; i < tail.length; i++) spread = Math.max(spread, angleDeg(tail[i], m));
+    if (spread > this.cfg.reanchorMaxSpread) {          // not steady yet: slide the window, retry in half a window
+      this.reBuf = tail; this.reSince = t - this.cfg.reanchorSec / 2; return false;
+    }
+    this.anchor = m; this.centroids = null;
+    this.rukuDetectable = this.profile.bands.some(function (b) { return b[0] === 'RUKU'; });
+    this.st.warnings = this.st.warnings.filter(function (w) { return w.code !== 'calibrationMismatch'; });
+    this._buildCentroids();
+    var n = tail.length;
+    this.cur = { label: 'STAND', start: this.reSince, end: t, confSum: n * 0.8, n: n, entryPeak: 0 };
+    this.cand = null; this.moveSince = null; this.gapPeak = 0;
+    this.st.standSeen = true; this.st.rukuSeen = true;
+    this.reBuf = null; this.reanchors++;
+    this._emit('reanchored', t, {});
+    return true;
   };
 
   SalahEngine.prototype._anchorStep = function (t) {
@@ -326,7 +356,7 @@
   SalahEngine.prototype.snapshot = function () {
     var s = this.st;
     return {
-      anchored: !!this.anchor, calibrated: !!this.centroids, profile: this.profileId,
+      anchored: !!this.anchor, calibrated: !!this.centroids, profile: this.profileId, reanchors: this.reanchors,
       posture: this.livePosture(), confidence: this.cur && this.cur.n ? this.cur.confSum / this.cur.n : 0,
       angle: this.liveAngle, moving: this.moving,
       rakah: s.rakah, sujood: s.sujood, sahw: s.sahw, tilawah: s.tilawah, inferred: s.inferred,

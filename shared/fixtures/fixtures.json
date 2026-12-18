@@ -92,5 +92,63 @@
       "sahw": 0,
       "tilawah": 0
     }
+  },
+  {
+    "file": "isha_anchor_in_hand_bands.csv",
+    "profile": "rightThigh",
+    "targetRakahs": 4,
+    "calibration": null,
+    "expected": {
+      "rakah": 4,
+      "sujood": 8,
+      "sahw": 0,
+      "tilawah": 0
+    },
+    "groundTruth": {
+      "rakah": 4,
+      "sujood": 8,
+      "sahw": 0,
+      "tilawah": 0
+    }
+  },
+  {
+    "file": "dhuhr_anchor_in_hand_sahw_calibrated.csv",
+    "profile": "rightThigh",
+    "targetRakahs": 4,
+    "calibration": {
+      "profile": "thigh",
+      "stand": [
+        -0.7910404316184584,
+        0.5106431752337715,
+        -0.33689550773504673
+      ],
+      "ruku": [
+        -0.7668493465203171,
+        0.5219977348766541,
+        -0.3734440313152761
+      ],
+      "sujood": [
+        -0.579894814257087,
+        0.5682428363117598,
+        -0.5837996945683557
+      ],
+      "sit": [
+        0.42718567822665315,
+        0.31653057717582805,
+        -0.846947926398531
+      ]
+    },
+    "expected": {
+      "rakah": 4,
+      "sujood": 10,
+      "sahw": 1,
+      "tilawah": 0
+    },
+    "groundTruth": {
+      "rakah": 4,
+      "sujood": 10,
+      "sahw": 1,
+      "tilawah": 0
+    }
   }
 ]

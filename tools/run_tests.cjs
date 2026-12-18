@@ -19,6 +19,8 @@ const SCENARIOS = [
   { name: 'Dhuhr 4 — thigh + sujood as-sahw', rakahs: 4, kind: 'thigh', profile: 'rightThigh', sahw: true },
   { name: 'Fajr 2 — thigh + sujood at-tilawah', rakahs: 2, kind: 'thigh', profile: 'rightThigh', tilawah: true },
   { name: 'Maghrib 3 — thigh, weak sujood tilt (7°)', rakahs: 3, kind: 'thighWeak', profile: 'rightThigh' },
+  { name: 'Isha 4 — anchor taken in hand, then pocketed', rakahs: 4, kind: 'thigh', profile: 'rightThigh', hand: true },
+  { name: 'Dhuhr 4 — anchor in hand + sahw', rakahs: 4, kind: 'thigh', profile: 'rightThigh', hand: true, sahw: true },
   { name: 'Isha 4 — shirt pocket', rakahs: 4, kind: 'shirt', profile: 'shirt' },
   { name: 'Maghrib 3 — shirt + sahw', rakahs: 3, kind: 'shirt', profile: 'shirt', sahw: true }
 ];
@@ -64,10 +66,12 @@ if (WRITE_FIX) {
   const dir = path.join(__dirname, '..', 'shared', 'fixtures');
   fs.mkdirSync(dir, { recursive: true });
   const picks = [
-    { file: 'maghrib_thigh_bands.csv', sc: SCENARIOS[1], seed: 1001, calibrated: false },
-    { file: 'dhuhr_thigh_sahw_calibrated.csv', sc: SCENARIOS[6], seed: 1002, calibrated: true },
-    { file: 'maghrib_thigh_weak_bands.csv', sc: SCENARIOS[8], seed: 1003, calibrated: false },
-    { file: 'isha_shirt_bands.csv', sc: SCENARIOS[9], seed: 1004, calibrated: false }
+    { file: 'maghrib_thigh_bands.csv', sc: SCENARIOS.find(x => x.name.startsWith('Maghrib 3 — thigh') && !x.kind.includes('Weak')), seed: 1001, calibrated: false },
+    { file: 'dhuhr_thigh_sahw_calibrated.csv', sc: SCENARIOS.find(x => x.name.includes('as-sahw')), seed: 1002, calibrated: true },
+    { file: 'maghrib_thigh_weak_bands.csv', sc: SCENARIOS.find(x => x.kind === 'thighWeak'), seed: 1003, calibrated: false },
+    { file: 'isha_shirt_bands.csv', sc: SCENARIOS.find(x => x.name.startsWith('Isha 4 — shirt')), seed: 1004, calibrated: false },
+    { file: 'isha_anchor_in_hand_bands.csv', sc: SCENARIOS.find(x => x.hand && !x.sahw), seed: 1007, calibrated: false },
+    { file: 'dhuhr_anchor_in_hand_sahw_calibrated.csv', sc: SCENARIOS.find(x => x.hand && x.sahw), seed: 1005, calibrated: true }
   ];
   const manifest = [];
   for (const p of picks) {

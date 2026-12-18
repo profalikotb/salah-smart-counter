@@ -123,12 +123,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;b
   <div class="card" style="width:100%;max-width:560px;margin:auto;border-radius:18px 18px 0 0;max-height:90vh;overflow:auto" id="resBody"></div>
 </div>
 
-<script src="engine.js"></script>
+<script src="engine.js?v=1.1"></script>
 <script>
 'use strict';
 const {SalahEngine, CalibrationStep, evaluateCalibration} = SalahEngineLib;
 const T = {
- ar:{title:'عداد الركعات والسجدات الذكي',subtitle:'نموذج ويب — مختبر الحساسات',rakahs:'عدد الركعات',pocket:'موضع الهاتف',start:'بدء الصلاة',
+ ar:{title:'عداد الركعات والسجدات الذكي',subtitle:'نموذج ويب — مختبر الحساسات · v1.1',rakahs:'عدد الركعات',pocket:'موضع الهاتف',start:'بدء الصلاة',
   startHint:'اضغط بدء، ضع الهاتف في الجيب، وقف ثابتًا ثانيتين قبل التكبير.',
   webLimits:'نسخة الويب تعمل فقط والشاشة مضاءة والصفحة مفتوحة (قفل الشاشة يوقف الحساسات). استخدمها لتجربة الخوارزمية وتسجيل بيانات حقيقية من جيبك؛ التطبيقات الأصلية هي المنتج النهائي.',
   calIntro:'ضع الهاتف في جيبك. اتبع الصفارات: لكل خطوة ثوانٍ للانتقال، ثم صفارة تعني اثبت ٤ ثوانٍ.',calStart:'بدء المعايرة',calPrep:'انتقل إلى الوضع…',calHold:'اثبت',
@@ -141,7 +141,7 @@ const T = {
   steps:['القيام','الركوع','السجود','الجلوس'],
   postures:{CALIBRATING:'قف ثابتًا…',TRANSITION:'انتقال',QIYAM:'القيام',RUKU:'الركوع',SUJOOD:'السجود',JALSAH:'الجلسة',TASHAHHUD:'التشهد'},
   profiles:{rightThigh:'جيب البنطال الأيمن',leftThigh:'جيب البنطال الأيسر',shirt:'جيب القميص',loose:'ملابس واسعة'}},
- en:{title:'Salah Smart Counter',subtitle:'Web prototype — Sensor Lab',rakahs:'Rak‘ahs',pocket:'Pocket',start:'Start Prayer',
+ en:{title:'Salah Smart Counter',subtitle:'Web prototype — Sensor Lab · v1.1',rakahs:'Rak‘ahs',pocket:'Pocket',start:'Start Prayer',
   startHint:'Tap Start, put the phone in your pocket, stand still 2 s before Takbir.',
   webLimits:'The web version runs only while the screen is on and this page is open (locking stops the sensors). Use it to test the algorithm and record real in-pocket data; the native apps are the product.',
   calIntro:'Put the phone in your pocket. Follow the beeps: a few seconds to move, then a beep means hold still for 4 s.',calStart:'Start calibration',calPrep:'Move into position…',calHold:'Hold still',

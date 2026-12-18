@@ -36,6 +36,8 @@ public struct EngineConfig {
     public var maxCentroidDist = 30.0
     public var minCentroidSep = 15.0
     public var minRukuSep = 20.0
+    public var reanchorSec = 8.0
+    public var reanchorMaxSpread = 6.0
     public init() {}
 }
 
@@ -76,6 +78,7 @@ public struct EngineSnapshot {
     public var warnings: [EngineWarning] = []
     public var reliability = 0.0
     public var segments: [SegmentRecord] = []
+    public var reanchors = 0
     public init() {}
 }
 
@@ -137,6 +140,7 @@ public final class SalahEngine {
     private var cur: Segment?; private var moveSince: Double?
     private var segs: [Segment] = []; private var prevEff: Posture?; private var gapPeak = 0.0
     private var liveAngle = 0.0
+    private var reBuf: [Vec3]?; private var reSince = 0.0; private var reanchors = 0
     private var rakah = 0, sujood = 0, pair = 0
     private var jalsahSeen = false, standSeen = true, rukuSeen = true
     private var sahw = 0, tilawah = 0, inferredCount = 0
@@ -169,7 +173,31 @@ public final class SalahEngine {
         guard anchor != nil else { anchorStep(t); return }
         let r = classify(g!)
         liveAngle = r.angle
+        // Early re-anchor: before the first sujood, nothing but Qiyam stays still this long.
+        if sujood == 0 && !moving && r.label != .stand {
+            if reBuf == nil { reBuf = []; reSince = t }
+            reBuf!.append(g!)
+            if t - reSince >= cfg.reanchorSec && reanchor(t) { return }
+        } else { reBuf = nil }
         segmentStep(t, moving ? nil : r.label, r.conf)
+    }
+
+    private func reanchor(_ t: Double) -> Bool {
+        guard let buf = reBuf else { return false }
+        let tail = Array(buf[Int(Double(buf.count) * 0.4)...])
+        guard let m = meanDir(tail) else { return false }
+        let spread = tail.map { vangle($0, m) }.max() ?? 0
+        if spread > cfg.reanchorMaxSpread { reBuf = tail; reSince = t - cfg.reanchorSec / 2; return false }
+        anchor = m; centroids = nil
+        rukuDetectable = model.bands.contains { $0.label == .ruku }
+        warnings.removeAll { $0.code == "calibrationMismatch" }
+        buildCentroids()
+        cur = Segment(label: .stand, start: reSince, end: t, confSum: Double(tail.count) * 0.8, n: tail.count, entryPeak: 0)
+        cand = nil; moveSince = nil; gapPeak = 0
+        standSeen = true; rukuSeen = true
+        reBuf = nil; reanchors += 1
+        emit("reanchored", t)
+        return true
     }
 
     private func anchorStep(_ t: Double) {
@@ -338,6 +366,7 @@ public final class SalahEngine {
         s.rakah = rakah; s.sujood = sujood; s.sahw = sahw; s.tilawah = tilawah; s.inferred = inferredCount
         s.target = target; s.expectedSujood = target * 2; s.complete = target > 0 && rakah >= target
         s.warnings = warnings
+        s.reanchors = reanchors
         return s
     }
 

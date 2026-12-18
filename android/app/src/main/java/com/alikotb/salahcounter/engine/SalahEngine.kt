@@ -42,7 +42,9 @@ data class EngineConfig(
     val maxSujoodSec: Double = 90.0,
     val maxCentroidDist: Double = 30.0,
     val minCentroidSep: Double = 15.0,
-    val minRukuSep: Double = 20.0
+    val minRukuSep: Double = 20.0,
+    val reanchorSec: Double = 8.0,
+    val reanchorMaxSpread: Double = 6.0
 )
 
 private class Band(val label: Posture, val lo: Double, val hi: Double)
@@ -72,7 +74,7 @@ data class EngineSnapshot(
     val posture: LivePosture, val confidence: Double, val angle: Double, val moving: Boolean,
     val rakah: Int, val sujood: Int, val sahw: Int, val tilawah: Int, val inferred: Int,
     val target: Int, val expectedSujood: Int, val complete: Boolean, val warnings: List<EngineWarning>,
-    val reliability: Double = 0.0, val segments: List<SegmentRecord> = emptyList()
+    val reliability: Double = 0.0, val segments: List<SegmentRecord> = emptyList(), val reanchors: Int = 0
 )
 
 data class CalibrationQuality(
@@ -134,6 +136,7 @@ class SalahEngine(
     private var cur: Segment? = null; private var moveSince: Double? = null
     private val segs = ArrayList<Segment>(); private var prevEff: Posture? = null; private var gapPeak = 0.0
     private var liveAngle = 0.0
+    private var reBuf: ArrayList<DoubleArray>? = null; private var reSince = 0.0; private var reanchors = 0
     // counting state
     private var rakah = 0; private var sujood = 0; private var pair = 0; private var jalsahSeen = false
     private var standSeen = true; private var rukuSeen = true
@@ -158,7 +161,32 @@ class SalahEngine(
         if (anchor == null) { anchorStep(t); return }
         val r = classify(g!!)
         liveAngle = r.angle
+        // Early re-anchor: before the first sujood, nothing but Qiyam stays still this long.
+        if (sujood == 0 && !moving && r.label != Posture.STAND) {
+            val buf = reBuf ?: ArrayList<DoubleArray>().also { reBuf = it; reSince = t }
+            buf.add(g!!.copyOf())
+            if (t - reSince >= cfg.reanchorSec && reanchor(t)) return
+        } else reBuf = null
         segmentStep(t, if (moving) null else r.label, r.conf)
+    }
+
+    private fun reanchor(t: Double): Boolean {
+        val buf = reBuf ?: return false
+        val tail = ArrayList(buf.subList((buf.size * 0.4).toInt(), buf.size))
+        val m = V.meanDir(tail) ?: return false
+        var spread = 0.0
+        for (v in tail) spread = max(spread, V.angle(v, m))
+        if (spread > cfg.reanchorMaxSpread) { reBuf = tail; reSince = t - cfg.reanchorSec / 2; return false }
+        anchor = m; centroids = null
+        rukuDetectable = model.bands.any { it.label == Posture.RUKU }
+        warnings.removeAll { it.code == "calibrationMismatch" }
+        buildCentroids()
+        cur = Segment(Posture.STAND, reSince, t, tail.size * 0.8, tail.size, 0.0)
+        cand = null; moveSince = null; gapPeak = 0.0
+        standSeen = true; rukuSeen = true
+        reBuf = null; reanchors++
+        emit("reanchored", t)
+        return true
     }
 
     private fun anchorStep(t: Double) {
@@ -327,7 +355,7 @@ class SalahEngine(
         val c = cur
         return EngineSnapshot(anchor != null, centroids != null, profileId, livePosture(),
             if (c != null && c.n > 0) c.confSum / c.n else 0.0, liveAngle, moving,
-            rakah, sujood, sahw, tilawah, inferredCount, target, target * 2, target > 0 && rakah >= target, warnings.toList())
+            rakah, sujood, sahw, tilawah, inferredCount, target, target * 2, target > 0 && rakah >= target, warnings.toList(), reanchors = reanchors)
     }
 
     fun finish(): EngineSnapshot {

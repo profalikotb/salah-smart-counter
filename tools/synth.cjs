@@ -45,6 +45,7 @@ const FLOOR = { SUJOOD: 1, JALSAH: 1, TASHAHHUD: 1 };
 function buildScript(n, o, r) {
   const D = (lo, hi) => lo + (hi - lo) * r(), sp = o.speed || 1, steps = [];
   steps.push({ p: 'MOVE', d: 3 });
+  if (o.hand) steps.push({ p: 'HAND', d: 5 }, { p: 'MOVE', d: 2.5 });
   if (o.walk) steps.push({ p: 'WALK', d: 8 }, { p: 'QIYAM', d: 1.0 });
   for (let k = 1; k <= n; k++) {
     steps.push({ p: 'QIYAM', d: D(8, 20) * sp });
@@ -82,6 +83,11 @@ function generate(sc, seed) {
     const s = steps[i];
     if (s.p === 'MOVE') {
       for (let k = 0; k < s.d * hz; k++) { wob = wob.map(w => w * 0.95 + gauss(r) * 4); emit(phiPrev + wob[0] * 8, wob[1] * 8, 0.35 + Math.abs(gauss(r) * 0.15), matMul(smallRot(r, Math.abs(wob[2]) * 4), M)); }
+      continue;
+    }
+    if (s.p === 'HAND') {  // phone still in the hand at an unrelated orientation
+      const H = randRot(r);
+      for (let k = 0; k < s.d * hz; k++) emit(0, 0, still(), H);
       continue;
     }
     if (s.p === 'WALK') {
