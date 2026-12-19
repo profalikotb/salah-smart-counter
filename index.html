@@ -59,11 +59,28 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;b
     <div class="grid" id="prayers"></div>
     <div class="card row" style="margin-top:12px"><span data-t="rakahs"></span>
       <div class="step"><button id="rMinus">−</button><output id="rVal">2</output><button id="rPlus">+</button></div></div>
-    <div class="card"><div class="row"><span data-t="pocket"></span><select id="profile"></select></div>
+    <div class="card">
+      <p style="font-weight:700;margin-bottom:8px" data-t="mode"></p>
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        <div class="pr" id="mFloor"><b data-t="mFloor"></b><span data-t="mFloorSub"></span></div>
+        <div class="pr" id="mPocket"><b data-t="mPocket"></b><span data-t="mPocketSub"></span></div>
+      </div>
+    </div>
+    <div class="card" id="floorCard">
+      <p data-t="floorHow" style="font-size:14px"></p>
+      <button class="btn ghost" id="testBtn" style="margin-top:10px" data-t="testPlace"></button>
+      <div id="testOut" class="hide" style="margin-top:10px;text-align:center">
+        <div id="testState" style="font-size:28px;font-weight:900"></div>
+        <div class="bar" style="background:rgba(0,0,0,.1);margin-top:8px"><i id="testBar" style="width:0"></i></div>
+        <p class="mut" id="testNums" style="margin-top:6px"></p>
+      </div>
+    </div>
+    <div class="card" id="pocketCard"><div class="row"><span data-t="pocket"></span><select id="profile"></select></div>
       <p class="mut" id="calState" style="margin-top:8px"></p></div>
     <button class="btn" id="startBtn" data-t="start"></button>
-    <p class="mut" style="margin-top:10px;text-align:center" data-t="startHint"></p>
-    <div class="card" style="margin-top:12px"><p class="mut" data-t="webLimits"></p></div>
+    <p class="mut pocketOnly" style="margin-top:10px;text-align:center" data-t="startHint"></p>
+    <p class="mut floorOnly" style="margin-top:10px;text-align:center" data-t="floorStart"></p>
+    <div class="card pocketOnly" style="margin-top:12px"><p class="mut" data-t="webLimits"></p></div>
   </section>
 
   <!-- CALIBRATE -->
@@ -123,12 +140,14 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;b
   <div class="card" style="width:100%;max-width:560px;margin:auto;border-radius:18px 18px 0 0;max-height:90vh;overflow:auto" id="resBody"></div>
 </div>
 
-<script src="engine.js"></script>
+<video id="cam" playsinline muted autoplay style="position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;bottom:0;left:0"></video>
+<script src="engine.js?v=1.2"></script>
+<script src="camera.js?v=1.2"></script>
 <script>
 'use strict';
 const {SalahEngine, CalibrationStep, evaluateCalibration} = SalahEngineLib;
 const T = {
- ar:{title:'عداد الركعات والسجدات الذكي',subtitle:'نموذج ويب — مختبر الحساسات',rakahs:'عدد الركعات',pocket:'موضع الهاتف',start:'بدء الصلاة',
+ ar:{title:'عداد الركعات والسجدات الذكي',subtitle:'نموذج ويب — مختبر الحساسات · v1.2',rakahs:'عدد الركعات',pocket:'موضع الهاتف',start:'بدء الصلاة',
   startHint:'اضغط بدء، ضع الهاتف في الجيب، وقف ثابتًا ثانيتين قبل التكبير.',
   webLimits:'نسخة الويب تعمل فقط والشاشة مضاءة والصفحة مفتوحة (قفل الشاشة يوقف الحساسات). استخدمها لتجربة الخوارزمية وتسجيل بيانات حقيقية من جيبك؛ التطبيقات الأصلية هي المنتج النهائي.',
   calIntro:'ضع الهاتف في جيبك. اتبع الصفارات: لكل خطوة ثوانٍ للانتقال، ثم صفارة تعني اثبت ٤ ثوانٍ.',calStart:'بدء المعايرة',calPrep:'انتقل إلى الوضع…',calHold:'اثبت',
@@ -138,10 +157,15 @@ const T = {
   summary:'ملخص الصلاة',detR:'الركعات المكتشفة',detS:'السجدات المكتشفة',rel:'الموثوقية',sahw:'سجود السهو',til:'سجدة منفردة',save:'حفظ',discard:'تجاهل',trace:'تنزيل تسجيل الحساسات',
   correct:'تصحيح العدد',notes:'ملاحظات',noHist:'لا توجد صلوات مسجلة.',validity:'أداة مساعدة للعد فقط، ولا تحكم بصحة الصلاة.',calibrated:'المعايرة الشخصية مفعّلة',notCal:'بدون معايرة — زوايا افتراضية',
   noMotion:'الحساسات غير متاحة أو لم يُسمح بها في هذا المتصفح.',segs:'المقاطع',
+  floorStart:'اضغط بدء، ضع الهاتف في مكانه، وقف في موضعك. تتحول الشاشة إلى الأسود بعد ٦ ثوانٍ.',
+  mode:'طريقة العد',mFloor:'على الأرض',mFloorSub:'الكاميرا الأمامية — الأدق',mPocket:'في الجيب',mPocketSub:'حساسات الحركة',
+  floorHow:'ضع الهاتف على السجادة والشاشة لأعلى، في المنتصف بين موضع ركبتيك وموضع يديك في السجود (تحت صدرك). يُطفأ وجه الشاشة إلى الأسود أثناء الصلاة. كل سجدة تحجب الكاميرا فتُحسب.',
+  testPlace:'اختبار الموضع (انحنِ فوق الهاتف)',testStop:'إيقاف الاختبار',covered:'مغطّى — سجدة ✓',open:'مكشوف',learning:'جارٍ قياس الإضاءة… ابتعد عن الهاتف',
+  noCam:'تعذّر تشغيل الكاميرا. اسمح للمتصفح باستخدامها من إعدادات Safari.',floorHint:'الهاتف على الأرض — لا تلمسه حتى نهاية الصلاة.',
   steps:['القيام','الركوع','السجود','الجلوس'],
   postures:{CALIBRATING:'قف ثابتًا…',TRANSITION:'انتقال',QIYAM:'القيام',RUKU:'الركوع',SUJOOD:'السجود',JALSAH:'الجلسة',TASHAHHUD:'التشهد'},
   profiles:{rightThigh:'جيب البنطال الأيمن',leftThigh:'جيب البنطال الأيسر',shirt:'جيب القميص',loose:'ملابس واسعة'}},
- en:{title:'Salah Smart Counter',subtitle:'Web prototype — Sensor Lab',rakahs:'Rak‘ahs',pocket:'Pocket',start:'Start Prayer',
+ en:{title:'Salah Smart Counter',subtitle:'Web prototype — Sensor Lab · v1.2',rakahs:'Rak‘ahs',pocket:'Pocket',start:'Start Prayer',
   startHint:'Tap Start, put the phone in your pocket, stand still 2 s before Takbir.',
   webLimits:'The web version runs only while the screen is on and this page is open (locking stops the sensors). Use it to test the algorithm and record real in-pocket data; the native apps are the product.',
   calIntro:'Put the phone in your pocket. Follow the beeps: a few seconds to move, then a beep means hold still for 4 s.',calStart:'Start calibration',calPrep:'Move into position…',calHold:'Hold still',
@@ -151,6 +175,11 @@ const T = {
   summary:'Prayer summary',detR:'Detected rak‘ahs',detS:'Detected sujood',rel:'Reliability',sahw:'Sujood as-sahw',til:'Single sujood',save:'Save',discard:'Discard',trace:'Download sensor trace',
   correct:'Correct totals',notes:'Notes',noHist:'No prayers recorded.',validity:'Counting aid only; never judges prayer validity.',calibrated:'Personal calibration active',notCal:'Not calibrated — default angles',
   noMotion:'Motion sensors unavailable or not permitted in this browser.',segs:'Segments',
+  floorStart:'Tap Start, place the phone, step back to your place. The screen turns black after 6 s.',
+  mode:'Counting method',mFloor:'On the floor',mFloorSub:'Front camera — most accurate',mPocket:'In the pocket',mPocketSub:'Motion sensors',
+  floorHow:'Lay the phone face-up on the mat, centred between where your knees and your hands go in sujood (under your chest). The screen goes black during prayer. Each sujood covers the camera and is counted.',
+  testPlace:'Test placement (bend over the phone)',testStop:'Stop test',covered:'Covered — sujood ✓',open:'Open',learning:'Measuring the light… step away from the phone',
+  noCam:'Could not start the camera. Allow camera access for this site in Safari settings.',floorHint:'Phone on the floor — do not touch it until the prayer ends.',
   steps:['Qiyam','Ruku‘','Sujood','Jalsah'],
   postures:{CALIBRATING:'Stand still…',TRANSITION:'Moving',QIYAM:'Qiyam',RUKU:'Ruku‘',SUJOOD:'Sujood',JALSAH:'Jalsah',TASHAHHUD:'Tashahhud'},
   profiles:{rightThigh:'Right trouser pocket',leftThigh:'Left trouser pocket',shirt:'Shirt pocket',loose:'Loose clothing'}}
@@ -167,7 +196,8 @@ function applyLang(){
   document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
   $('langBtn').textContent=lang==='ar'?'EN':'ع';
   $('profile').innerHTML=Object.keys(T.ar.profiles).map(k=>`<option value="${k}" ${k===profile?'selected':''}>${t('profiles')[k]}</option>`).join('');
-  renderPrayers(); renderCalState(); renderHist();
+  renderPrayers(); renderCalState(); renderHist(); renderMode();
+  if(testCounter) $('testBtn').textContent=t('testStop');
 }
 function renderPrayers(){
   $('prayers').innerHTML=PRAYERS.map((p,i)=>`<div class="pr ${p===sel?'on':''}" data-i="${i}"><b>${p[1]}</b><span>${p[2]} · ${p[3]}</span></div>`).join('');
@@ -206,9 +236,60 @@ let wakeLock=null;
 async function keepAwake(on){ try{ if(on&&'wakeLock' in navigator){ wakeLock=await navigator.wakeLock.request('screen'); } else if(!on&&wakeLock){ await wakeLock.release(); wakeLock=null; } }catch(e){} }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&(engine||calRunning)) keepAwake(true); else if(engine) interrupted=true; });
 
+// ---------- camera (floor mode) ----------
+let mode=store.get('mode','floor'), camStream=null, camTimer=null, camCb=null;
+const camCanvas=document.createElement('canvas'); camCanvas.width=40; camCanvas.height=30;
+const camCtx=camCanvas.getContext('2d',{willReadFrequently:true});
+function renderMode(){ $('mFloor').classList.toggle('on',mode==='floor'); $('mPocket').classList.toggle('on',mode==='pocket');
+  $('floorCard').classList.toggle('hide',mode!=='floor'); $('pocketCard').classList.toggle('hide',mode!=='pocket');
+  document.querySelectorAll('.pocketOnly').forEach(e=>e.classList.toggle('hide',mode!=='pocket')); document.querySelectorAll('.floorOnly').forEach(e=>e.classList.toggle('hide',mode!=='floor')); }
+$('mFloor').onclick=()=>{mode='floor';store.set('mode',mode);renderMode();};
+$('mPocket').onclick=()=>{mode='pocket';store.set('mode',mode);renderMode();};
+async function camStart(){
+  if(camStream) return true;
+  try{ camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:320},height:{ideal:240}},audio:false}); }
+  catch(e){ return false; }
+  const v=$('cam'); v.srcObject=camStream; try{ await v.play(); }catch(e){}
+  camTimer=setInterval(()=>{
+    if(!v.videoWidth) return;
+    camCtx.drawImage(v,0,0,40,30); const d=camCtx.getImageData(0,0,40,30).data;
+    let sum=0, grad=0; const Lm=new Float32Array(1200);
+    for(let i=0;i<1200;i++){ const L=0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2]; Lm[i]=L; sum+=L; }
+    for(let y=0;y<30;y++) for(let x=0;x<39;x++) grad+=Math.abs(Lm[y*40+x+1]-Lm[y*40+x]);
+    for(let y=0;y<29;y++) for(let x=0;x<40;x++) grad+=Math.abs(Lm[(y+1)*40+x]-Lm[y*40+x]);
+    camCb&&camCb(performance.now()/1000, sum/1200, grad/(30*39+29*40));
+  },100);
+  return true;
+}
+function camStop(){ clearInterval(camTimer); camTimer=null; camCb=null; if(camStream){ camStream.getTracks().forEach(tk=>tk.stop()); camStream=null; } }
+let testCounter=null;
+$('testBtn').onclick=async()=>{
+  if(testCounter){ testCounter=null; camStop(); $('testOut').classList.add('hide'); $('testBtn').textContent=t('testPlace'); return; }
+  if(!(await camStart())){ alert(t('noCam')); return; }
+  testCounter=new CameraLib.CameraCounter({config:{graceSec:1,baseSec:2}}); $('testOut').classList.remove('hide'); $('testBtn').textContent=t('testStop');
+  camCb=(ts,L,D)=>{ testCounter.push(ts,L,D); const s=testCounter.snapshot();
+    $('testState').textContent=!s.ready?t('learning'):(s.covered?t('covered'):t('open'));
+    $('testState').style.color=s.covered?'#2E8B67':'';
+    $('testBar').style.width=Math.round(Math.min(1,s.brightness)*100)+'%';
+    $('testNums').textContent=`light ${Math.round(s.brightness*100)}% · detail ${Math.round(s.detail*100)}% · sujood ${s.sujood}`; };
+};
+
 // ---------- prayer ----------
-let engine=null, trace=[], started=0, interrupted=false, uiTimer=null;
+let engine=null, trace=[], started=0, interrupted=false, uiTimer=null, isCam=false;
 $('startBtn').onclick=async()=>{
+  if(mode==='floor'){
+    if(testCounter){ testCounter=null; camStop(); $('testOut').classList.add('hide'); $('testBtn').textContent=t('testPlace'); }
+    if(!(await camStart())){ alert(t('noCam')); return; }
+    isCam=true; engine=new CameraLib.CameraCounter({targetRakahs:rakahs});
+    trace=[]; started=Date.now(); interrupted=false;
+    camCb=(ts,L,D)=>{ engine.push(ts,L,D); if(trace.length<200000) trace.push([ts,L,D]); };
+    $('lvPrayer').textContent=`${sel[1]} — ${sel[2]}`;
+    $('live').classList.remove('hide'); keepAwake(true);
+    uiTimer=setInterval(renderLive,200);
+    setTimeout(()=>{ if(engine) lockOn(); },6000);   // black screen once the light baseline is learned
+    return;
+  }
+  isCam=false;
   if(!(await motionPermission())){ alert(t('noMotion')); return; }
   const cal=store.get('cal_'+profile,null);
   engine=new SalahEngine({profile, targetRakahs:rakahs, calibration:cal});
@@ -227,7 +308,7 @@ function renderLive(){
   $('lvConf').textContent=Math.round(c*100)+'%'; $('lvBar').style.width=(c*100)+'%';
   $('lvBar').style.background=c>=.75?'#C9A227':c>=.5?'#FFA000':'#E53935';
   $('lvArc').setAttribute('stroke-dashoffset',628.3*(1-Math.min(1,s.target?s.rakah/s.target:0)));
-  $('lvHint').textContent=s.anchored?t('pocketHint'):t('anchor');
+  $('lvHint').textContent=isCam?(s.anchored?t('floorHint'):t('learning')):(s.anchored?t('pocketHint'):t('anchor'));
 }
 function lockOn(){ $('lock').classList.remove('hide'); }
 $('lockBtn').onclick=lockOn;
@@ -239,7 +320,7 @@ $('lockBtn').onclick=lockOn;
 })();
 $('stopBtn').onclick=()=>{
   motionCb=null; clearInterval(uiTimer); keepAwake(false);
-  const r=engine.finish(); engine=null; $('live').classList.add('hide');
+  const r=isCam?engine.finish(performance.now()/1000):engine.finish(); if(isCam) camStop(); engine=null; $('live').classList.add('hide');
   showResult(r);
 };
 const fmtDate=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,'0'),h=d.getHours();
@@ -264,7 +345,9 @@ function showResult(r){
    <div class="row"><button class="btn ghost" id="resDiscard">${t('discard')}</button><button class="btn" id="resSave">${t('save')}</button></div>`;
   $('result').classList.remove('hide');
   const tr=trace; trace=[];
-  $('dlTrace').onclick=()=>download(`trace_${sel[0]}_${Date.now()}.csv`,traceCsv(tr));
+  const camTrace=isCam;
+  $('dlTrace').onclick=()=>download(`${camTrace?'camera':'trace'}_${sel[0]}_${Date.now()}.csv`,
+    camTrace?'t,luma,detail\n'+tr.map(x=>x.map(v=>v.toFixed(3)).join(',')).join('\n')+'\n':traceCsv(tr));
   $('resDiscard').onclick=()=>$('result').classList.add('hide');
   $('resSave').onclick=()=>{
     const h=store.get('history',[]); const cR=+$('cR').value, cS=+$('cS').value;
