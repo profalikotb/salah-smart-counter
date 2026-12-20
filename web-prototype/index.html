@@ -41,7 +41,8 @@ nav button{flex:1;border:0;background:none;padding:12px 4px;font:inherit;font-si
 .stat small{opacity:.6;font-size:12px;display:block}.stat b{font-size:24px}
 .bar{height:8px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden;width:100%}.bar i{display:block;height:100%;background:var(--gold);transition:width .3s}
 #lock{position:fixed;inset:0;background:#000;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding-bottom:60px;color:#333;font-size:13px;user-select:none;touch-action:none}
-#lock .hold{border:1px solid #222;border-radius:30px;padding:14px 22px}
+#lock .hold{border:1px solid #444;border-radius:30px;padding:16px 26px;font-size:15px}
+#lockInfo b{display:block;font-size:110px;font-weight:900;line-height:1;color:#5a4d1c}#lockInfo small{font-size:18px}
 .tl{display:flex;height:28px;border-radius:8px;overflow:hidden;direction:ltr;margin:8px 0}.tl div{height:100%}
 .legend span{display:inline-block;margin-inline-end:10px;font-size:12px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:4px;vertical-align:middle}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid rgba(0,0,0,.07);text-align:start}
@@ -74,6 +75,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;b
         <div class="bar" style="background:rgba(0,0,0,.1);margin-top:8px"><i id="testBar" style="width:0"></i></div>
         <p class="mut" id="testNums" style="margin-top:6px"></p>
       </div>
+      <p class="mut" id="sensState" style="margin-top:8px"></p>
     </div>
     <div class="card" id="pocketCard"><div class="row"><span data-t="pocket"></span><select id="profile"></select></div>
       <p class="mut" id="calState" style="margin-top:8px"></p></div>
@@ -133,7 +135,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;b
   <button class="btn ghost" id="lockBtn" style="color:#fff;border-color:rgba(255,255,255,.4)" data-t="lockNow"></button>
   <button class="btn gold" id="stopBtn" data-t="stop"></button>
 </div>
-<div id="lock" class="hide"><div class="hold" id="unlock" data-t="unlock"></div></div>
+<div id="lock" class="hide" style="flex-direction:column;justify-content:space-between;align-items:center;padding:calc(40px + env(safe-area-inset-top)) 20px 50px">
+  <div id="lockInfo" style="text-align:center;color:#4d4d4d;direction:ltr"></div>
+  <div class="hold" id="unlock" data-t="unlock" style="color:#777;border-color:#444"></div></div>
 
 <!-- RESULT -->
 <div id="result" class="hide" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:15;display:flex;align-items:flex-end">
@@ -141,23 +145,24 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;b
 </div>
 
 <video id="cam" playsinline muted autoplay style="position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;bottom:0;left:0"></video>
-<script src="engine.js?v=1.2"></script>
-<script src="camera.js?v=1.2"></script>
+<script src="engine.js?v=1.3"></script>
+<script src="camera.js?v=1.3"></script>
 <script>
 'use strict';
 const {SalahEngine, CalibrationStep, evaluateCalibration} = SalahEngineLib;
 const T = {
- ar:{title:'عداد الركعات والسجدات الذكي',subtitle:'نموذج ويب — مختبر الحساسات · v1.2',rakahs:'عدد الركعات',pocket:'موضع الهاتف',start:'بدء الصلاة',
+ ar:{title:'عداد الركعات والسجدات الذكي',subtitle:'نموذج ويب — مختبر الحساسات · v1.3',rakahs:'عدد الركعات',pocket:'موضع الهاتف',start:'بدء الصلاة',
   startHint:'اضغط بدء، ضع الهاتف في الجيب، وقف ثابتًا ثانيتين قبل التكبير.',
   webLimits:'نسخة الويب تعمل فقط والشاشة مضاءة والصفحة مفتوحة (قفل الشاشة يوقف الحساسات). استخدمها لتجربة الخوارزمية وتسجيل بيانات حقيقية من جيبك؛ التطبيقات الأصلية هي المنتج النهائي.',
-  calIntro:'ضع الهاتف في جيبك. اتبع الصفارات: لكل خطوة ثوانٍ للانتقال، ثم صفارة تعني اثبت ٤ ثوانٍ.',calStart:'بدء المعايرة',calPrep:'انتقل إلى الوضع…',calHold:'اثبت',
+  calIntro:'ضع الهاتف في جيبك. اتبع الصفارات: لكل خطوة ثوانٍ للانتقال، ثم صفارة تعني اثبت 4 ثوانٍ.',calStart:'بدء المعايرة',calPrep:'انتقل إلى الوضع…',calHold:'اثبت',
   calDone:'تمت المعايرة',calFail:'حركة زائدة — أعد المحاولة',replayIntro:'شغّل ملف تسجيل CSV (من التطبيق أو من هنا) عبر الخوارزمية لقياس الدقة.',target:'الركعات المتوقعة',
   tPray:'الصلاة',tCal:'معايرة',tReplay:'إعادة تشغيل',tHist:'السجل',current:'الصلاة الحالية',rakah:'الركعة',sujood:'السجدات',posture:'الوضع',conf:'ثقة الاكتشاف',
-  lockNow:'قفل الشاشة ضد اللمس',stop:'إنهاء الصلاة',unlock:'اضغط مطولًا ٢ ث لفتح القفل',anchor:'قف ثابتًا… جارٍ تسجيل وضع القيام',pocketHint:'أبقِ الصفحة مفتوحة. لا تقفل الهاتف.',
+  lockNow:'قفل الشاشة ضد اللمس',stop:'إنهاء الصلاة',unlock:'اضغط مطولًا 2 ث لفتح القفل',anchor:'قف ثابتًا… جارٍ تسجيل وضع القيام',pocketHint:'أبقِ الصفحة مفتوحة. لا تقفل الهاتف.',
   summary:'ملخص الصلاة',detR:'الركعات المكتشفة',detS:'السجدات المكتشفة',rel:'الموثوقية',sahw:'سجود السهو',til:'سجدة منفردة',save:'حفظ',discard:'تجاهل',trace:'تنزيل تسجيل الحساسات',
   correct:'تصحيح العدد',notes:'ملاحظات',noHist:'لا توجد صلوات مسجلة.',validity:'أداة مساعدة للعد فقط، ولا تحكم بصحة الصلاة.',calibrated:'المعايرة الشخصية مفعّلة',notCal:'بدون معايرة — زوايا افتراضية',
   noMotion:'الحساسات غير متاحة أو لم يُسمح بها في هذا المتصفح.',segs:'المقاطع',
-  floorStart:'اضغط بدء، ضع الهاتف في مكانه، وقف في موضعك. تتحول الشاشة إلى الأسود بعد ٦ ثوانٍ.',
+  floorStart:'اضغط بدء، ضع الهاتف في مكانه، وقف في موضعك. بعد 6 ثوانٍ تصبح الشاشة داكنة مع عدّاد خافت. للإنهاء: اضغط مطولًا ثانيتين على الزر أسفل الشاشة.',
+  calSaved:'تم ضبط الحساسية على سجودك ✓',calNone:'لم يُلاحظ سجود أثناء الاختبار — انحنِ فوق الهاتف ثم أوقف الاختبار.',bowNow:'انحنِ الآن فوق الهاتف كأنك ساجد',sensPersonal:'الحساسية: مضبوطة على سجودك',sensDefault:'الحساسية: افتراضية — يُفضَّل إجراء الاختبار مرة',lockRak:'الركعة',lockSuj:'السجدات',
   mode:'طريقة العد',mFloor:'على الأرض',mFloorSub:'الكاميرا الأمامية — الأدق',mPocket:'في الجيب',mPocketSub:'حساسات الحركة',
   floorHow:'ضع الهاتف على السجادة والشاشة لأعلى، في المنتصف بين موضع ركبتيك وموضع يديك في السجود (تحت صدرك). يُطفأ وجه الشاشة إلى الأسود أثناء الصلاة. كل سجدة تحجب الكاميرا فتُحسب.',
   testPlace:'اختبار الموضع (انحنِ فوق الهاتف)',testStop:'إيقاف الاختبار',covered:'مغطّى — سجدة ✓',open:'مكشوف',learning:'جارٍ قياس الإضاءة… ابتعد عن الهاتف',
@@ -165,7 +170,7 @@ const T = {
   steps:['القيام','الركوع','السجود','الجلوس'],
   postures:{CALIBRATING:'قف ثابتًا…',TRANSITION:'انتقال',QIYAM:'القيام',RUKU:'الركوع',SUJOOD:'السجود',JALSAH:'الجلسة',TASHAHHUD:'التشهد'},
   profiles:{rightThigh:'جيب البنطال الأيمن',leftThigh:'جيب البنطال الأيسر',shirt:'جيب القميص',loose:'ملابس واسعة'}},
- en:{title:'Salah Smart Counter',subtitle:'Web prototype — Sensor Lab · v1.2',rakahs:'Rak‘ahs',pocket:'Pocket',start:'Start Prayer',
+ en:{title:'Salah Smart Counter',subtitle:'Web prototype — Sensor Lab · v1.3',rakahs:'Rak‘ahs',pocket:'Pocket',start:'Start Prayer',
   startHint:'Tap Start, put the phone in your pocket, stand still 2 s before Takbir.',
   webLimits:'The web version runs only while the screen is on and this page is open (locking stops the sensors). Use it to test the algorithm and record real in-pocket data; the native apps are the product.',
   calIntro:'Put the phone in your pocket. Follow the beeps: a few seconds to move, then a beep means hold still for 4 s.',calStart:'Start calibration',calPrep:'Move into position…',calHold:'Hold still',
@@ -175,7 +180,8 @@ const T = {
   summary:'Prayer summary',detR:'Detected rak‘ahs',detS:'Detected sujood',rel:'Reliability',sahw:'Sujood as-sahw',til:'Single sujood',save:'Save',discard:'Discard',trace:'Download sensor trace',
   correct:'Correct totals',notes:'Notes',noHist:'No prayers recorded.',validity:'Counting aid only; never judges prayer validity.',calibrated:'Personal calibration active',notCal:'Not calibrated — default angles',
   noMotion:'Motion sensors unavailable or not permitted in this browser.',segs:'Segments',
-  floorStart:'Tap Start, place the phone, step back to your place. The screen turns black after 6 s.',
+  floorStart:'Tap Start, place the phone, step back. After 6 s the screen dims to a faint counter. To finish: long-press the button at the bottom for 2 s.',
+  calSaved:'Sensitivity tuned to your sujood ✓',calNone:'No sujood seen during the test — bend over the phone, then stop the test.',bowNow:'Now bend over the phone as in sujood',sensPersonal:'Sensitivity: tuned to your sujood',sensDefault:'Sensitivity: default — run the test once',lockRak:'Rak‘ah',lockSuj:'Sujood',
   mode:'Counting method',mFloor:'On the floor',mFloorSub:'Front camera — most accurate',mPocket:'In the pocket',mPocketSub:'Motion sensors',
   floorHow:'Lay the phone face-up on the mat, centred between where your knees and your hands go in sujood (under your chest). The screen goes black during prayer. Each sujood covers the camera and is counted.',
   testPlace:'Test placement (bend over the phone)',testStop:'Stop test',covered:'Covered — sujood ✓',open:'Open',learning:'Measuring the light… step away from the phone',
@@ -196,7 +202,7 @@ function applyLang(){
   document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
   $('langBtn').textContent=lang==='ar'?'EN':'ع';
   $('profile').innerHTML=Object.keys(T.ar.profiles).map(k=>`<option value="${k}" ${k===profile?'selected':''}>${t('profiles')[k]}</option>`).join('');
-  renderPrayers(); renderCalState(); renderHist(); renderMode();
+  renderPrayers(); renderCalState(); renderHist(); renderMode(); renderSens();
   if(testCounter) $('testBtn').textContent=t('testStop');
 }
 function renderPrayers(){
@@ -263,15 +269,19 @@ async function camStart(){
 }
 function camStop(){ clearInterval(camTimer); camTimer=null; camCb=null; if(camStream){ camStream.getTracks().forEach(tk=>tk.stop()); camStream=null; } }
 let testCounter=null;
+function renderSens(){ $('sensState').textContent=store.get('camCal',null)?t('sensPersonal'):t('sensDefault'); }
 $('testBtn').onclick=async()=>{
-  if(testCounter){ testCounter=null; camStop(); $('testOut').classList.add('hide'); $('testBtn').textContent=t('testPlace'); return; }
+  if(testCounter){ const cal=testCounter.calibration(); testCounter=null; camStop(); $('testBtn').textContent=t('testPlace');
+    if(cal){ store.set('camCal',cal); $('testState').textContent=t('calSaved'); $('testState').style.color='#2E8B67'; }
+    else { $('testState').textContent=t('calNone'); $('testState').style.color='#E08A00'; }
+    renderSens(); return; }
   if(!(await camStart())){ alert(t('noCam')); return; }
   testCounter=new CameraLib.CameraCounter({config:{graceSec:1,baseSec:2}}); $('testOut').classList.remove('hide'); $('testBtn').textContent=t('testStop');
   camCb=(ts,L,D)=>{ testCounter.push(ts,L,D); const s=testCounter.snapshot();
-    $('testState').textContent=!s.ready?t('learning'):(s.covered?t('covered'):t('open'));
+    $('testState').textContent=!s.ready?t('learning'):(s.covered?t('covered'):(s.sujood?t('open'):t('bowNow')));
     $('testState').style.color=s.covered?'#2E8B67':'';
     $('testBar').style.width=Math.round(Math.min(1,s.brightness)*100)+'%';
-    $('testNums').textContent=`light ${Math.round(s.brightness*100)}% · detail ${Math.round(s.detail*100)}% · sujood ${s.sujood}`; };
+    $('testNums').textContent=`light ${Math.round(s.brightness*100)}% · detail ${Math.round(s.detail*100)}% · cover ${Math.round(Math.min(1,s.score)*100)}%`; };
 };
 
 // ---------- prayer ----------
@@ -280,7 +290,7 @@ $('startBtn').onclick=async()=>{
   if(mode==='floor'){
     if(testCounter){ testCounter=null; camStop(); $('testOut').classList.add('hide'); $('testBtn').textContent=t('testPlace'); }
     if(!(await camStart())){ alert(t('noCam')); return; }
-    isCam=true; engine=new CameraLib.CameraCounter({targetRakahs:rakahs});
+    isCam=true; engine=new CameraLib.CameraCounter({targetRakahs:rakahs, config:store.get('camCal',{})});
     trace=[]; started=Date.now(); interrupted=false;
     camCb=(ts,L,D)=>{ engine.push(ts,L,D); if(trace.length<200000) trace.push([ts,L,D]); };
     $('lvPrayer').textContent=`${sel[1]} — ${sel[2]}`;
@@ -308,6 +318,7 @@ function renderLive(){
   $('lvConf').textContent=Math.round(c*100)+'%'; $('lvBar').style.width=(c*100)+'%';
   $('lvBar').style.background=c>=.75?'#C9A227':c>=.5?'#FFA000':'#E53935';
   $('lvArc').setAttribute('stroke-dashoffset',628.3*(1-Math.min(1,s.target?s.rakah/s.target:0)));
+  $('lockInfo').innerHTML=isCam?`<small>${t('lockRak')}</small><b>${s.rakah}<span style="font-size:48px"> / ${s.target}</span></b><small>${t('lockSuj')} ${s.sujood}${s.covered?' ●':''}</small>`:'';
   $('lvHint').textContent=isCam?(s.anchored?t('floorHint'):t('learning')):(s.anchored?t('pocketHint'):t('anchor'));
 }
 function lockOn(){ $('lock').classList.remove('hide'); }

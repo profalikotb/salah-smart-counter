@@ -49,7 +49,7 @@ S = {
  "last_calibration": ("Last calibration", "آخر معايرة"),
  "delete": ("Delete", "حذف"),
  "cal_intro": ("Put the phone in the pocket you pray with. Follow the vibrations: each step gives you a few seconds to move, then one vibration means HOLD STILL for 4 seconds, and a strong vibration means done.",
-               "ضع الهاتف في الجيب الذي تصلي به. اتبع الاهتزازات: لكل خطوة ثوانٍ للانتقال، ثم اهتزازة تعني اثبت ٤ ثوانٍ، واهتزازة قوية تعني انتهت الخطوة."),
+               "ضع الهاتف في الجيب الذي تصلي به. اتبع الاهتزازات: لكل خطوة ثوانٍ للانتقال، ثم اهتزازة تعني اثبت 4 ثوانٍ، واهتزازة قوية تعني انتهت الخطوة."),
  "cal_start": ("Start calibration", "بدء المعايرة"),
  "cal_prepare": ("Move into position…", "انتقل إلى الوضع…"),
  "cal_hold": ("Hold still", "اثبت"),

@@ -38,7 +38,7 @@
     <string name="pocket_position">موضع الهاتف</string>
     <string name="last_calibration">آخر معايرة</string>
     <string name="delete">حذف</string>
-    <string name="cal_intro">ضع الهاتف في الجيب الذي تصلي به. اتبع الاهتزازات: لكل خطوة ثوانٍ للانتقال، ثم اهتزازة تعني اثبت ٤ ثوانٍ، واهتزازة قوية تعني انتهت الخطوة.</string>
+    <string name="cal_intro">ضع الهاتف في الجيب الذي تصلي به. اتبع الاهتزازات: لكل خطوة ثوانٍ للانتقال، ثم اهتزازة تعني اثبت 4 ثوانٍ، واهتزازة قوية تعني انتهت الخطوة.</string>
     <string name="cal_start">بدء المعايرة</string>
     <string name="cal_prepare">انتقل إلى الوضع…</string>
     <string name="cal_hold">اثبت</string>
