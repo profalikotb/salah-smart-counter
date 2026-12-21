@@ -2,7 +2,11 @@
  * Floor mode v2 — counts sujood with the FRONT CAMERA of a phone lying face-up on the prayer mat.
  * push(t, luma, detail) at ~10 Hz. No frames are stored or sent anywhere.
  *
- * Covering score  s = max( (1 − brightness/baseline) / depth , (1 − detail/baseline) / detDepth )
+ * Covering score  s = max( (1 − brightness/baseline) / depth , (1 − detail/baseline) / detDepth ,
+ *                        (scene change vs the open view) / chgDepth )
+ *   Scene change = 1 − correlation of the exposure-normalised 40×30 thumbnail with the learned open view.
+ *   It is immune to the camera's auto-exposure, so a chest 20–40 cm above the lens counts even when the
+ *   picture stays bright and sharp.
  *   depth / detDepth = how much THIS user's sujood darkens / blurs the picture (personal placement test),
  *   so a partial shadow at 20–40 cm counts — the lens never needs to be fully covered.
  *   covered when s ≥ 0.45 for 0.4 s, uncovered when s ≤ 0.25 for 0.4 s.
@@ -16,8 +20,10 @@
 (function (root) {
   'use strict';
   var DEFAULTS = {
-    graceSec: 3, baseSec: 2,
+    graceSec: 5, baseSec: 2,
     depth: 0.45, detDepth: 0.45,   // defaults before a personal placement test
+    chgDepth: 0.5,                 // scene-change depth (1 − correlation) of a typical sujood
+    sensitivity: 4,                // 1 (only a fully covered lens) … 5 (a light shadow is enough)
     enterScore: 0.45, exitScore: 0.25,
     enterHold: 0.4, exitHold: 0.4,
     minSujood: 0.6,
@@ -37,42 +43,68 @@
     this.cluster = []; this.lastEnd = null;
     this.rakah = 0; this.sujood = 0; this.sahw = 0; this.tilawah = 0;
     this.episodes = []; this.warnings = []; this.ratio = 1; this.det = 1; this.score = 0;
-    this.minRatio = 1; this.minDet = 1; this.win = [];   // for the placement test
+    this.minRatio = 1; this.minDet = 1; this.maxChg = 0; this.win = [];   // for the placement test
+    this.tmpl = null; this.tmplBuf = []; this.baseChg = 0; this.chg = 0;
+    var lv = [0.80, 0.62, 0.45, 0.32, 0.22][Math.max(1, Math.min(5, Math.round(this.cfg.sensitivity))) - 1];
+    this.enterScore = lv; this.exitScore = lv * 0.55;
   }
 
-  CameraCounter.prototype.push = function (t, luma, detail) {
+  function normVec(v) {
+    var n = v.length, m = 0, i; for (i = 0; i < n; i++) m += v[i]; m /= n;
+    var out = new Float32Array(n), ss = 0; for (i = 0; i < n; i++) { out[i] = v[i] - m; ss += out[i] * out[i]; }
+    var sd = Math.sqrt(ss / n); if (sd < 0.5) return null;            // flat picture: no structure to compare
+    for (i = 0; i < n; i++) out[i] /= sd; return out;
+  }
+  function corr(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s / a.length; }
+
+  CameraCounter.prototype.push = function (t, luma, detail, thumb) {
+    var nv = thumb ? normVec(thumb) : null;
     var c = this.cfg;
     if (this.t0 === null) this.t0 = t;
     var rel = t - this.t0;
     if (rel < c.graceSec) return;
     if (this.base === null) {
-      this.baseBuf.push([luma, detail]);
+      this.baseBuf.push([luma, detail]); if (nv) this.tmplBuf.push(nv);
       if (rel < c.graceSec + c.baseSec) return;
       var L = 0, D = 0; this.baseBuf.forEach(function (x) { L += x[0]; D += x[1]; });
       this.base = L / this.baseBuf.length; this.baseDet = Math.max(0.5, D / this.baseBuf.length);
+      if (this.tmplBuf.length >= 5) {
+        var acc = new Float32Array(this.tmplBuf[0].length);
+        this.tmplBuf.forEach(function (v) { for (var i = 0; i < v.length; i++) acc[i] += v[i]; });
+        this.tmpl = normVec(acc);
+        var self = this, bc = 0; this.tmplBuf.forEach(function (v) { bc += 1 - corr(v, self.tmpl); });
+        this.baseChg = bc / this.tmplBuf.length;
+        if (this.baseChg > 0.5) this.tmpl = null;       // too noisy (moving / featureless view): skip this channel
+      }
+      this.tmplBuf = [];
       if (this.base < c.minBaseLuma) this._warn('tooDark', t);
       this._emit('ready', t);
       return;
     }
     var ratio = luma / Math.max(1, this.base), det = detail / this.baseDet;
-    var s = Math.max((1 - ratio) / c.depth, (1 - det) / c.detDepth);
-    this.ratio = ratio; this.det = det; this.score = s;
+    var chg = (this.tmpl && nv) ? Math.max(0, (1 - corr(nv, this.tmpl)) - this.baseChg) : (nv ? 0 : (this.tmpl ? 1 : 0));
+    var s = Math.max((1 - ratio) / c.depth, (1 - det) / c.detDepth, this.tmpl ? chg / c.chgDepth : 0);
+    this.ratio = ratio; this.det = det; this.score = s; this.chg = chg;
     // 1-second running mean → deepest sustained darkening (placement test)
-    this.win.push([t, ratio, det]); while (this.win.length && t - this.win[0][0] > 1) this.win.shift();
+    this.win.push([t, ratio, det, chg]); while (this.win.length && t - this.win[0][0] > 1) this.win.shift();
     if (this.win.length >= 6) {
       var mr = 0, md = 0; this.win.forEach(function (w) { mr += w[1]; md += w[2]; });
       this.minRatio = Math.min(this.minRatio, mr / this.win.length); this.minDet = Math.min(this.minDet, md / this.win.length);
+      var mc = 0; this.win.forEach(function (w) { mc += w[3]; }); this.maxChg = Math.max(this.maxChg, mc / this.win.length);
     }
     if (!this.covered) {
-      if (s < 0.15) { this.base += (luma - this.base) * 0.01; this.baseDet += (detail - this.baseDet) * 0.01; } // follow daylight
-      if (s >= c.enterScore) {
+      if (s < 0.15) {                                   // follow daylight / small changes of the open view
+        this.base += (luma - this.base) * 0.01; this.baseDet += (detail - this.baseDet) * 0.01;
+        if (this.tmpl && nv) { for (var q = 0; q < nv.length; q++) this.tmpl[q] = this.tmpl[q] * 0.98 + nv[q] * 0.02; this.tmpl = normVec(this.tmpl) || this.tmpl; }
+      }
+      if (s >= this.enterScore) {
         if (this.candSince === null) this.candSince = t;
         if (t - this.candSince >= c.enterHold) { this.covered = true; this.coverStart = this.candSince; this.candSince = null; this.peakScore = s; this._emit('covered', t); }
       } else this.candSince = null;
       if (this.cluster.length && t - this.lastEnd > c.clusterGap) this._closeCluster(t);
     } else {
       this.peakScore = Math.max(this.peakScore, s);
-      if (s <= c.exitScore) {
+      if (s <= this.exitScore) {
         if (this.candSince === null) this.candSince = t;
         if (t - this.candSince >= c.exitHold) { this.covered = false; this._endCover(this.candSince); this.candSince = null; }
       } else this.candSince = null;
@@ -129,7 +161,7 @@
     var provSuj = n === 0 ? 0 : (n === 1 ? 1 : 2);
     var provRak = (n >= 2 && !(this.target && this.rakah >= this.target)) ? 1 : 0;
     return {
-      ready: this.base !== null, covered: this.covered, brightness: this.ratio, detail: this.det, score: this.score,
+      ready: this.base !== null, covered: this.covered, brightness: this.ratio, detail: this.det, change: this.chg, score: this.score / this.enterScore,
       posture: this.base === null ? 'CALIBRATING' : (this.covered ? 'SUJOOD' : (n ? 'JALSAH' : 'QIYAM')),
       confidence: this.base === null ? 0 : Math.max(0, Math.min(1, this.covered ? this.score : 1 - this.score)),
       rakah: this.rakah + provRak, sujood: this.sujood + provSuj, sahw: this.sahw, tilawah: this.tilawah,
@@ -140,9 +172,9 @@
 
   /** Personal sensitivity from a placement test: how deep this user's sujood darkens/blurs the view. */
   CameraCounter.prototype.calibration = function () {
-    var depth = 1 - this.minRatio, detDepth = 1 - this.minDet;
-    if (depth < 0.12 && detDepth < 0.12) return null;              // no sujood seen during the test
-    return { depth: +Math.max(0.12, depth).toFixed(3), detDepth: +Math.max(0.12, detDepth).toFixed(3) };
+    var depth = 1 - this.minRatio, detDepth = 1 - this.minDet, chgDepth = this.maxChg;
+    if (depth < 0.12 && detDepth < 0.12 && chgDepth < 0.12) return null;   // no sujood seen during the test
+    return { depth: +Math.max(0.2, depth).toFixed(3), detDepth: +Math.max(0.2, detDepth).toFixed(3), chgDepth: +Math.max(0.2, chgDepth).toFixed(3) };
   };
 
   CameraCounter.prototype.finish = function (t) {
@@ -151,7 +183,8 @@
     if (this.base === null) this._warn('noAnchor', t);
     if (this.target && this.rakah !== this.target) this._warn('targetMismatch', t);
     var s = this.snapshot();
-    var peaks = this.episodes.filter(function (e) { return e.kind === 'SUJOOD'; }).map(function (e) { return Math.min(1, Math.max(0, (e.peak - 0.45) / 0.55)); });
+    var self0 = this;
+    var peaks = this.episodes.filter(function (e) { return e.kind === 'SUJOOD'; }).map(function (e) { return Math.min(1, Math.max(0, (e.peak - self0.enterScore) / (1 - self0.enterScore))); });
     var q = peaks.length ? peaks.reduce(function (a, b) { return a + b; }, 0) / peaks.length : 0;
     var codes = {}; this.warnings.forEach(function (w) { codes[w.code] = 1; });
     s.reliability = +Math.max(0, Math.min(1, (0.6 + 0.4 * q) * Math.pow(0.85, Object.keys(codes).length))).toFixed(3);
