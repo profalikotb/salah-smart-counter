@@ -75,6 +75,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;b
         <div class="bar" style="background:rgba(0,0,0,.1);margin-top:8px"><i id="testBar" style="width:0"></i></div>
         <p class="mut" id="testNums" style="margin-top:6px"></p>
       </div>
+      <div class="row" style="margin-top:12px"><span data-t="sensLbl"></span><span id="sensVal" style="font-weight:800"></span></div>
+      <input type="range" id="sens" min="1" max="5" step="1" style="width:100%;accent-color:#0B3D2E;height:32px">
+      <div class="row mut" style="font-size:12px"><span data-t="sensLow"></span><span data-t="sensHigh"></span></div>
       <p class="mut" id="sensState" style="margin-top:8px"></p>
     </div>
     <div class="card" id="pocketCard"><div class="row"><span data-t="pocket"></span><select id="profile"></select></div>
@@ -145,13 +148,13 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;b
 </div>
 
 <video id="cam" playsinline muted autoplay style="position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;bottom:0;left:0"></video>
-<script src="engine.js?v=1.3"></script>
-<script src="camera.js?v=1.3"></script>
+<script src="engine.js?v=1.4"></script>
+<script src="camera.js?v=1.4"></script>
 <script>
 'use strict';
 const {SalahEngine, CalibrationStep, evaluateCalibration} = SalahEngineLib;
 const T = {
- ar:{title:'عداد الركعات والسجدات الذكي',subtitle:'نموذج ويب — مختبر الحساسات · v1.3',rakahs:'عدد الركعات',pocket:'موضع الهاتف',start:'بدء الصلاة',
+ ar:{title:'عداد الركعات والسجدات الذكي',subtitle:'نموذج ويب — مختبر الحساسات · v1.4',rakahs:'عدد الركعات',pocket:'موضع الهاتف',start:'بدء الصلاة',
   startHint:'اضغط بدء، ضع الهاتف في الجيب، وقف ثابتًا ثانيتين قبل التكبير.',
   webLimits:'نسخة الويب تعمل فقط والشاشة مضاءة والصفحة مفتوحة (قفل الشاشة يوقف الحساسات). استخدمها لتجربة الخوارزمية وتسجيل بيانات حقيقية من جيبك؛ التطبيقات الأصلية هي المنتج النهائي.',
   calIntro:'ضع الهاتف في جيبك. اتبع الصفارات: لكل خطوة ثوانٍ للانتقال، ثم صفارة تعني اثبت 4 ثوانٍ.',calStart:'بدء المعايرة',calPrep:'انتقل إلى الوضع…',calHold:'اثبت',
@@ -162,15 +165,16 @@ const T = {
   correct:'تصحيح العدد',notes:'ملاحظات',noHist:'لا توجد صلوات مسجلة.',validity:'أداة مساعدة للعد فقط، ولا تحكم بصحة الصلاة.',calibrated:'المعايرة الشخصية مفعّلة',notCal:'بدون معايرة — زوايا افتراضية',
   noMotion:'الحساسات غير متاحة أو لم يُسمح بها في هذا المتصفح.',segs:'المقاطع',
   floorStart:'اضغط بدء، ضع الهاتف في مكانه، وقف في موضعك. بعد 6 ثوانٍ تصبح الشاشة داكنة مع عدّاد خافت. للإنهاء: اضغط مطولًا ثانيتين على الزر أسفل الشاشة.',
+  coverLvl:'التغطية',sensLbl:'الحساسية',sensLow:'تغطية كاملة فقط',sensHigh:'ظل خفيف يكفي',
   calSaved:'تم ضبط الحساسية على سجودك ✓',calNone:'لم يُلاحظ سجود أثناء الاختبار — انحنِ فوق الهاتف ثم أوقف الاختبار.',bowNow:'انحنِ الآن فوق الهاتف كأنك ساجد',sensPersonal:'الحساسية: مضبوطة على سجودك',sensDefault:'الحساسية: افتراضية — يُفضَّل إجراء الاختبار مرة',lockRak:'الركعة',lockSuj:'السجدات',
   mode:'طريقة العد',mFloor:'على الأرض',mFloorSub:'الكاميرا الأمامية — الأدق',mPocket:'في الجيب',mPocketSub:'حساسات الحركة',
-  floorHow:'ضع الهاتف على السجادة والشاشة لأعلى، في المنتصف بين موضع ركبتيك وموضع يديك في السجود (تحت صدرك). يُطفأ وجه الشاشة إلى الأسود أثناء الصلاة. كل سجدة تحجب الكاميرا فتُحسب.',
+  floorHow:'ضع الهاتف على السجادة والشاشة لأعلى، في المنتصف بين موضع ركبتيك وموضع يديك في السجود (تحت صدرك). أثناء الصلاة تصبح الشاشة داكنة مع عدّاد خافت. يكفي أن يمر صدرك فوق الكاميرا في السجود لتُحسب السجدة.',
   testPlace:'اختبار الموضع (انحنِ فوق الهاتف)',testStop:'إيقاف الاختبار',covered:'مغطّى — سجدة ✓',open:'مكشوف',learning:'جارٍ قياس الإضاءة… ابتعد عن الهاتف',
   noCam:'تعذّر تشغيل الكاميرا. اسمح للمتصفح باستخدامها من إعدادات Safari.',floorHint:'الهاتف على الأرض — لا تلمسه حتى نهاية الصلاة.',
   steps:['القيام','الركوع','السجود','الجلوس'],
   postures:{CALIBRATING:'قف ثابتًا…',TRANSITION:'انتقال',QIYAM:'القيام',RUKU:'الركوع',SUJOOD:'السجود',JALSAH:'الجلسة',TASHAHHUD:'التشهد'},
   profiles:{rightThigh:'جيب البنطال الأيمن',leftThigh:'جيب البنطال الأيسر',shirt:'جيب القميص',loose:'ملابس واسعة'}},
- en:{title:'Salah Smart Counter',subtitle:'Web prototype — Sensor Lab · v1.3',rakahs:'Rak‘ahs',pocket:'Pocket',start:'Start Prayer',
+ en:{title:'Salah Smart Counter',subtitle:'Web prototype — Sensor Lab · v1.4',rakahs:'Rak‘ahs',pocket:'Pocket',start:'Start Prayer',
   startHint:'Tap Start, put the phone in your pocket, stand still 2 s before Takbir.',
   webLimits:'The web version runs only while the screen is on and this page is open (locking stops the sensors). Use it to test the algorithm and record real in-pocket data; the native apps are the product.',
   calIntro:'Put the phone in your pocket. Follow the beeps: a few seconds to move, then a beep means hold still for 4 s.',calStart:'Start calibration',calPrep:'Move into position…',calHold:'Hold still',
@@ -181,9 +185,10 @@ const T = {
   correct:'Correct totals',notes:'Notes',noHist:'No prayers recorded.',validity:'Counting aid only; never judges prayer validity.',calibrated:'Personal calibration active',notCal:'Not calibrated — default angles',
   noMotion:'Motion sensors unavailable or not permitted in this browser.',segs:'Segments',
   floorStart:'Tap Start, place the phone, step back. After 6 s the screen dims to a faint counter. To finish: long-press the button at the bottom for 2 s.',
+  coverLvl:'Cover',sensLbl:'Sensitivity',sensLow:'Full cover only',sensHigh:'Light shadow is enough',
   calSaved:'Sensitivity tuned to your sujood ✓',calNone:'No sujood seen during the test — bend over the phone, then stop the test.',bowNow:'Now bend over the phone as in sujood',sensPersonal:'Sensitivity: tuned to your sujood',sensDefault:'Sensitivity: default — run the test once',lockRak:'Rak‘ah',lockSuj:'Sujood',
   mode:'Counting method',mFloor:'On the floor',mFloorSub:'Front camera — most accurate',mPocket:'In the pocket',mPocketSub:'Motion sensors',
-  floorHow:'Lay the phone face-up on the mat, centred between where your knees and your hands go in sujood (under your chest). The screen goes black during prayer. Each sujood covers the camera and is counted.',
+  floorHow:'Lay the phone face-up on the mat, centred between where your knees and your hands go in sujood (under your chest). During prayer the screen dims to a faint counter. Your chest passing over the camera in sujood is enough to count it.',
   testPlace:'Test placement (bend over the phone)',testStop:'Stop test',covered:'Covered — sujood ✓',open:'Open',learning:'Measuring the light… step away from the phone',
   noCam:'Could not start the camera. Allow camera access for this site in Safari settings.',floorHint:'Phone on the floor — do not touch it until the prayer ends.',
   steps:['Qiyam','Ruku‘','Sujood','Jalsah'],
@@ -263,25 +268,27 @@ async function camStart(){
     for(let i=0;i<1200;i++){ const L=0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2]; Lm[i]=L; sum+=L; }
     for(let y=0;y<30;y++) for(let x=0;x<39;x++) grad+=Math.abs(Lm[y*40+x+1]-Lm[y*40+x]);
     for(let y=0;y<29;y++) for(let x=0;x<40;x++) grad+=Math.abs(Lm[(y+1)*40+x]-Lm[y*40+x]);
-    camCb&&camCb(performance.now()/1000, sum/1200, grad/(30*39+29*40));
+    camCb&&camCb(performance.now()/1000, sum/1200, grad/(30*39+29*40), Lm);
   },100);
   return true;
 }
 function camStop(){ clearInterval(camTimer); camTimer=null; camCb=null; if(camStream){ camStream.getTracks().forEach(tk=>tk.stop()); camStream=null; } }
 let testCounter=null;
-function renderSens(){ $('sensState').textContent=store.get('camCal',null)?t('sensPersonal'):t('sensDefault'); }
+const sens=()=>store.get('camSens',4);
+$('sens').oninput=e=>{ store.set('camSens',+e.target.value); renderSens(); };
+function renderSens(){ $('sens').value=sens(); $('sensVal').textContent=sens()+' / 5'; $('sensState').textContent=store.get('camCal',null)?t('sensPersonal'):t('sensDefault'); }
 $('testBtn').onclick=async()=>{
   if(testCounter){ const cal=testCounter.calibration(); testCounter=null; camStop(); $('testBtn').textContent=t('testPlace');
     if(cal){ store.set('camCal',cal); $('testState').textContent=t('calSaved'); $('testState').style.color='#2E8B67'; }
     else { $('testState').textContent=t('calNone'); $('testState').style.color='#E08A00'; }
     renderSens(); return; }
   if(!(await camStart())){ alert(t('noCam')); return; }
-  testCounter=new CameraLib.CameraCounter({config:{graceSec:1,baseSec:2}}); $('testOut').classList.remove('hide'); $('testBtn').textContent=t('testStop');
-  camCb=(ts,L,D)=>{ testCounter.push(ts,L,D); const s=testCounter.snapshot();
+  testCounter=new CameraLib.CameraCounter({config:Object.assign({sensitivity:sens()},{graceSec:1,baseSec:2})}); $('testOut').classList.remove('hide'); $('testBtn').textContent=t('testStop');
+  camCb=(ts,L,D,V)=>{ testCounter.push(ts,L,D,V); const s=testCounter.snapshot();
     $('testState').textContent=!s.ready?t('learning'):(s.covered?t('covered'):(s.sujood?t('open'):t('bowNow')));
     $('testState').style.color=s.covered?'#2E8B67':'';
-    $('testBar').style.width=Math.round(Math.min(1,s.brightness)*100)+'%';
-    $('testNums').textContent=`light ${Math.round(s.brightness*100)}% · detail ${Math.round(s.detail*100)}% · cover ${Math.round(Math.min(1,s.score)*100)}%`; };
+    $('testBar').style.width=Math.round(Math.min(1,s.score)*100)+'%'; $('testBar').style.background=s.score>=1?'#2E8B67':'#C9A227';
+    $('testNums').textContent=`${t('coverLvl')} ${Math.round(Math.min(1,s.score)*100)}% · light ${Math.round(s.brightness*100)}% · change ${Math.round((s.change||0)*100)}%`; };
 };
 
 // ---------- prayer ----------
@@ -290,9 +297,9 @@ $('startBtn').onclick=async()=>{
   if(mode==='floor'){
     if(testCounter){ testCounter=null; camStop(); $('testOut').classList.add('hide'); $('testBtn').textContent=t('testPlace'); }
     if(!(await camStart())){ alert(t('noCam')); return; }
-    isCam=true; engine=new CameraLib.CameraCounter({targetRakahs:rakahs, config:store.get('camCal',{})});
+    isCam=true; engine=new CameraLib.CameraCounter({targetRakahs:rakahs, config:Object.assign({},store.get('camCal',{}),{sensitivity:sens()})});
     trace=[]; started=Date.now(); interrupted=false;
-    camCb=(ts,L,D)=>{ engine.push(ts,L,D); if(trace.length<200000) trace.push([ts,L,D]); };
+    camCb=(ts,L,D,V)=>{ engine.push(ts,L,D,V); if(trace.length<200000) trace.push([ts,L,D,engine.chg||0]); };
     $('lvPrayer').textContent=`${sel[1]} — ${sel[2]}`;
     $('live').classList.remove('hide'); keepAwake(true);
     uiTimer=setInterval(renderLive,200);
@@ -358,7 +365,7 @@ function showResult(r){
   const tr=trace; trace=[];
   const camTrace=isCam;
   $('dlTrace').onclick=()=>download(`${camTrace?'camera':'trace'}_${sel[0]}_${Date.now()}.csv`,
-    camTrace?'t,luma,detail\n'+tr.map(x=>x.map(v=>v.toFixed(3)).join(',')).join('\n')+'\n':traceCsv(tr));
+    camTrace?'t,luma,detail,change\n'+tr.map(x=>x.map(v=>v.toFixed(3)).join(',')).join('\n')+'\n':traceCsv(tr));
   $('resDiscard').onclick=()=>$('result').classList.add('hide');
   $('resSave').onclick=()=>{
     const h=store.get('history',[]); const cR=+$('cR').value, cS=+$('cS').value;
