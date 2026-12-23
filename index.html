@@ -148,13 +148,13 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;b
 </div>
 
 <video id="cam" playsinline muted autoplay style="position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;bottom:0;left:0"></video>
-<script src="engine.js?v=1.4"></script>
-<script src="camera.js?v=1.4"></script>
+<script src="engine.js?v=1.5"></script>
+<script src="camera.js?v=1.5"></script>
 <script>
 'use strict';
 const {SalahEngine, CalibrationStep, evaluateCalibration} = SalahEngineLib;
 const T = {
- ar:{title:'عداد الركعات والسجدات الذكي',subtitle:'نموذج ويب — مختبر الحساسات · v1.4',rakahs:'عدد الركعات',pocket:'موضع الهاتف',start:'بدء الصلاة',
+ ar:{title:'عداد الركعات والسجدات الذكي',subtitle:'نموذج ويب — مختبر الحساسات · v1.5',rakahs:'عدد الركعات',pocket:'موضع الهاتف',start:'بدء الصلاة',
   startHint:'اضغط بدء، ضع الهاتف في الجيب، وقف ثابتًا ثانيتين قبل التكبير.',
   webLimits:'نسخة الويب تعمل فقط والشاشة مضاءة والصفحة مفتوحة (قفل الشاشة يوقف الحساسات). استخدمها لتجربة الخوارزمية وتسجيل بيانات حقيقية من جيبك؛ التطبيقات الأصلية هي المنتج النهائي.',
   calIntro:'ضع الهاتف في جيبك. اتبع الصفارات: لكل خطوة ثوانٍ للانتقال، ثم صفارة تعني اثبت 4 ثوانٍ.',calStart:'بدء المعايرة',calPrep:'انتقل إلى الوضع…',calHold:'اثبت',
@@ -174,7 +174,7 @@ const T = {
   steps:['القيام','الركوع','السجود','الجلوس'],
   postures:{CALIBRATING:'قف ثابتًا…',TRANSITION:'انتقال',QIYAM:'القيام',RUKU:'الركوع',SUJOOD:'السجود',JALSAH:'الجلسة',TASHAHHUD:'التشهد'},
   profiles:{rightThigh:'جيب البنطال الأيمن',leftThigh:'جيب البنطال الأيسر',shirt:'جيب القميص',loose:'ملابس واسعة'}},
- en:{title:'Salah Smart Counter',subtitle:'Web prototype — Sensor Lab · v1.4',rakahs:'Rak‘ahs',pocket:'Pocket',start:'Start Prayer',
+ en:{title:'Salah Smart Counter',subtitle:'Web prototype — Sensor Lab · v1.5',rakahs:'Rak‘ahs',pocket:'Pocket',start:'Start Prayer',
   startHint:'Tap Start, put the phone in your pocket, stand still 2 s before Takbir.',
   webLimits:'The web version runs only while the screen is on and this page is open (locking stops the sensors). Use it to test the algorithm and record real in-pocket data; the native apps are the product.',
   calIntro:'Put the phone in your pocket. Follow the beeps: a few seconds to move, then a beep means hold still for 4 s.',calStart:'Start calibration',calPrep:'Move into position…',calHold:'Hold still',
@@ -248,7 +248,7 @@ async function keepAwake(on){ try{ if(on&&'wakeLock' in navigator){ wakeLock=awa
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&(engine||calRunning)) keepAwake(true); else if(engine) interrupted=true; });
 
 // ---------- camera (floor mode) ----------
-let mode=store.get('mode','floor'), camStream=null, camTimer=null, camCb=null;
+let mode=store.get('mode','floor'), camStream=null, camTimer=null, camCb=null, camLocked=false;
 const camCanvas=document.createElement('canvas'); camCanvas.width=40; camCanvas.height=30;
 const camCtx=camCanvas.getContext('2d',{willReadFrequently:true});
 function renderMode(){ $('mFloor').classList.toggle('on',mode==='floor'); $('mPocket').classList.toggle('on',mode==='pocket');
@@ -261,6 +261,16 @@ async function camStart(){
   try{ camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:320},height:{ideal:240}},audio:false}); }
   catch(e){ return false; }
   const v=$('cam'); v.srcObject=camStream; try{ await v.play(); }catch(e){}
+  // Android Chrome: freeze exposure, white balance and focus once the view has settled, so a chest above the lens
+  // really darkens the picture instead of being brightened back by auto-exposure (iPhone Safari ignores this).
+  camLocked=false;
+  setTimeout(async()=>{
+    const tr=camStream&&camStream.getVideoTracks()[0]; if(!tr||!tr.getCapabilities) return;
+    const caps=tr.getCapabilities()||{};
+    for(const [k,val] of [['exposureMode','manual'],['whiteBalanceMode','manual'],['focusMode','manual']]){
+      if(Array.isArray(caps[k])&&caps[k].includes(val)){ try{ await tr.applyConstraints({advanced:[{[k]:val}]}); if(k==='exposureMode') camLocked=true; }catch(e){} }
+    }
+  },1500);
   camTimer=setInterval(()=>{
     if(!v.videoWidth) return;
     camCtx.drawImage(v,0,0,40,30); const d=camCtx.getImageData(0,0,40,30).data;
@@ -288,7 +298,7 @@ $('testBtn').onclick=async()=>{
     $('testState').textContent=!s.ready?t('learning'):(s.covered?t('covered'):(s.sujood?t('open'):t('bowNow')));
     $('testState').style.color=s.covered?'#2E8B67':'';
     $('testBar').style.width=Math.round(Math.min(1,s.score)*100)+'%'; $('testBar').style.background=s.score>=1?'#2E8B67':'#C9A227';
-    $('testNums').textContent=`${t('coverLvl')} ${Math.round(Math.min(1,s.score)*100)}% · light ${Math.round(s.brightness*100)}% · change ${Math.round((s.change||0)*100)}%`; };
+    $('testNums').textContent=`${t('coverLvl')} ${Math.round(Math.min(1,s.score)*100)}% · light ${Math.round(s.brightness*100)}% · change ${Math.round((s.change||0)*100)}%${camLocked?' · AE🔒':''}`; };
 };
 
 // ---------- prayer ----------
